@@ -279,6 +279,7 @@ PyInstaller (`packaging/`) y se publica como `Jeronimo-Windows.zip`.
 Jerónimo es y va a seguir siendo gratis. Si te sirve y quieres colaborar con su desarrollo,
 puedes hacerlo, sin ningún compromiso:
 
+- [GitHub Sponsors](https://github.com/sponsors/Willyssj3): desde cualquier país, una vez o todos los meses.
 - [Cafecito](https://cafecito.app/willyssj3): en pesos, con Mercado Pago.
 - [PayPal](https://paypal.me/Willyssj3): con tarjeta o cuenta de PayPal, desde cualquier país.
 
@@ -298,7 +299,7 @@ translations. Free and open source, for Windows. The app is also available in En
 choose **English** in the language menu at the top right.
 [Download for Windows](https://github.com/Willyssj3/Jeronimo/releases/latest/download/Jeronimo-Windows.zip)
 (unzip it and open `Jeronimo.exe`). It is and will stay free; if you'd like to support it:
-[PayPal](https://paypal.me/Willyssj3).
+[GitHub Sponsors](https://github.com/sponsors/Willyssj3) or [PayPal](https://paypal.me/Willyssj3).
 
 **Português** · O Jerónimo traduz livros EPUB com IA imitando a voz do tradutor oficial:
 ele aprende com outros livros do mesmo autor e as traduções oficiais. Livre e gratuito,
@@ -306,4 +307,4 @@ para Windows. O app também está em português: escolha **Português** no menu 
 canto superior direito.
 [Baixar para Windows](https://github.com/Willyssj3/Jeronimo/releases/latest/download/Jeronimo-Windows.zip)
 (descompacte e abra `Jeronimo.exe`). É e vai continuar sendo gratuito; se quiser apoiar:
-[PayPal](https://paypal.me/Willyssj3).
+[GitHub Sponsors](https://github.com/sponsors/Willyssj3) ou [PayPal](https://paypal.me/Willyssj3).

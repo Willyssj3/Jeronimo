@@ -192,10 +192,9 @@ Pendiente, en este orden (lo fijó el usuario el 19/10/2026; una tarjeta de Trel
    README y `.github/FUNDING.yml`; nunca ventanas que interrumpan ni donaciones dentro de los
    libros exportados. Para que se vea el botón «Sponsor» del repositorio, el usuario tiene que
    tildar «Sponsorships» en Settings → General → Features.
-   - **GitHub Sponsors** quedó para después (decisión del usuario, 20/10/2026; tarjeta propia en
-     Trello): su solicitud está pendiente de aprobación. Al aprobarse, cargar
-     https://github.com/sponsors/Willyssj3 en `support.LINKS`, `github: [Willyssj3]` en
-     `FUNDING.yml` y el enlace en el README.
+   - **GitHub Sponsors** (https://github.com/sponsors/Willyssj3): aprobado y sumado el 01/11/2026
+     en `support.LINKS`, `FUNDING.yml` (`github: [Willyssj3]`) y el README. En la app aparece con
+     la próxima versión que se publique.
 2. **Versión 0.4.0**: (a) al crear el proyecto, dar ya las instrucciones para armarlo en el chat de
    IA que use, con la guía de estilo y el glosario; (b) revisión final del libro completo, que
    busque errores e incongruencias usando las notas que quedan en cada capítulo; (c) lector de
