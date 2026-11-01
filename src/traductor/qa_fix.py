@@ -5,9 +5,10 @@ de apertura (¿ ¡), espacios y puntuación, guiones en lugar de rayas de diálo
 y nombres escritos de varias formas (se elige cuál queda). Lo que necesita
 entender el texto (glosario, párrafos sin traducir, palabras en el idioma
 original, números, posibles omisiones, formato perdido, el estilo de los
-diálogos) lo propone la IA para ese párrafo: la propuesta queda como sugerencia
-y se acepta o se descarta igual que en la revisión con IA. En modo manual, las
-instrucciones se copian en cualquier chat."""
+diálogos, las dudas que quedaron al traducir) lo propone la IA para ese
+párrafo: la propuesta queda como sugerencia y se acepta o se descarta igual
+que en la revisión con IA. En modo manual, las instrucciones se copian en
+cualquier chat."""
 
 from __future__ import annotations
 
@@ -313,7 +314,7 @@ def _opinion(seg: dict | None, kind: str) -> str | None:
     """Lo que dijo la IA si revisó ese aviso y le pareció que estaba bien."""
     op = (seg or {}).get("qa_opinion")
     if op and op.get("tgt") == seg.get("tgt") and kind in op.get("tipos", []):
-        return op.get("motivo") or ""
+        return (op.get("motivos") or {}).get(kind) or op.get("motivo") or ""
     return None
 
 
@@ -325,6 +326,8 @@ def check(project, only: int | None = None) -> dict:
             forms = checker.name_forms.get(issue.clave)
             row["arreglo"] = "nombres"
             row["formas"] = forms.most_common() if forms else []
+        elif issue.tipo == "final":
+            row["arreglo"] = "ninguno"  # ya es una propuesta: se acepta o se descarta
         elif issue.tipo in DIRECT_KINDS and seg and direct_fix(checker, issue.doc, seg, issue.tipo):
             row["arreglo"] = "directo"
         else:
@@ -377,7 +380,7 @@ class Fixer:
         mechanical: dict[tuple[int, int], list[str]] = {}
         for issue in checker.run():
             key = (issue.doc, issue.n)
-            if issue.tipo == "nombres" or (wanted is not None and key not in wanted):
+            if issue.tipo in ("nombres", "final") or (wanted is not None and key not in wanted):
                 continue
             seg = chapters[issue.doc]["segmentos"][issue.n]
             if not seg.get("tgt") or seg.get("sugerencia") or _opinion(seg, issue.tipo) is not None:

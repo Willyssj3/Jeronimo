@@ -622,6 +622,10 @@ input:disabled { opacity: .55; }
 .card.first-steps { border-top: 3px solid var(--gold-bright); background: linear-gradient(180deg, var(--gold-wash), var(--card) 160px); }
 .first-steps .steps { margin-top: 0; }
 .first-steps .steps li { padding: 11px 4px; }
+.card.final-review { border-left: 3px solid var(--gold-bright); }
+.final-manual { padding: 14px 16px; background: var(--gold-wash); border: 1px dashed var(--gold-line); border-radius: 8px; }
+.final-notes { border-top: 1px solid var(--border); padding-top: 10px; }
+.final-notes h4 { margin: 0 0 2px; }
 .manual textarea { min-height: 160px; font-family: var(--mono); font-size: .84rem; }
 .manual ol li::marker { color: var(--gold); font-weight: 700; }
 

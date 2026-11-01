@@ -216,3 +216,31 @@ def test_first_steps_guide_can_be_hidden(api):
     assert api.project_summary()["guia_inicial"] is True
     assert api.set_settings({"guia_inicial": False})["guia_inicial"] is False
     assert api.project_summary()["guia_inicial"] is False
+
+
+def test_final_review_through_the_api(api):
+    api.translate("capitulo", 0)
+    assert wait(api)["error"] is None
+    st = api.final_status()
+    assert (st["parrafos"], st["revisados"], st["capitulos_sin_traducir"]) == (4, 0, 1)
+    api.final_start()
+    done = wait(api)
+    assert done["error"] is None and done["clave"] == "final"
+    result = done["resultado"]
+    assert result["completa"] and result["sugerencias"] == 1 and result["mensaje"]
+    st = api.final_status()
+    assert (st["revisados"], st["sugerencias"], len(st["observaciones"])) == (4, 1, 1)
+    assert {"final", "dudas"} <= {p["tipo"] for p in api.quality()["problemas"]}
+    assert api.chapter(0)["segmentos"][1]["sugerencia"]["origen"] == "final"
+    assert api.final_dismiss(st["observaciones"][0]["id"]) == 0
+    with pytest.raises(ValueError):
+        api.final_start()  # ya leyó todo lo traducido
+    assert api.final_reset()["revisados"] == 0
+
+    # En modo manual, parte por parte con cualquier chat.
+    api.set_provider({"tipo": "manual"})
+    p = api.final_manual_prompt()
+    assert p["parrafos"] == 4 and api.final_status()["copiada"]
+    r = api.final_manual_import(FakeAI().complete("", p["texto"]).text)
+    assert r["revisados"] == 4 and r["estado"]["pendientes"] == 0 and not r["estado"]["copiada"]
+    assert api.final_manual_prompt() is None

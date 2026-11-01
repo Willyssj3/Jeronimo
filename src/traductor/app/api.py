@@ -18,7 +18,8 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .. import __version__, components, feedback, i18n, inline, knowledge, profiles, qa, qa_fix, review, support, updates
+from .. import (__version__, components, feedback, final_review, i18n, inline, knowledge, profiles, qa, qa_fix, review,
+               support, updates)
 from .. import search as finder
 from ..epub import EpubBook, EpubError
 from ..i18n import N_, tr
@@ -1140,6 +1141,61 @@ class Api:
         """Modo manual: guarda las propuestas que devolvió el chat."""
         self._check_idle()
         return qa_fix.Fixer(self._need_project()).manual_import(text)
+
+    # -- revisión final del libro completo -------------------------------------------
+
+    def final_status(self) -> dict:
+        return final_review.status(self._need_project())
+
+    def final_start(self) -> dict:
+        """Revisión final con la IA conectada: lee lo que falta del libro, en segundo plano."""
+        p = self._need_project()
+        provider = self._provider()
+        reviewer = final_review.FinalReviewer(p, provider)
+        if not reviewer.pending():
+            raise ValueError(tr("La revisión final ya leyó todo lo traducido."))
+
+        def run(task: TaskRunner):
+            task.log(tr("Revisión final del libro con {model}…", model=provider.model))
+            reviewer.translator.log = task.log
+            result = reviewer.run(should_stop=task.cancelled,
+                                  progress=lambda k, total: task.progress(k / total if total else 1, tr("Parte {k} de {total}", k=min(k + 1, total), total=total)))
+            task.log(tr("Listo: {sugerencias} propuesta(s), {dudas} duda(s) resuelta(s) y {observaciones} observación(es).",
+                        sugerencias=result["sugerencias"], dudas=result["dudas"], observaciones=result["observaciones"]))
+            if not result["completa"]:
+                message = tr("La revisión final quedó a medias: puedes seguirla cuando quieras.")
+            elif result["sugerencias"] or result["observaciones"]:
+                message = tr("Revisión final terminada: revisa las propuestas y las observaciones.")
+            else:
+                message = tr("Revisión final terminada: la IA no encontró incongruencias.")
+            return dict(result, mensaje=message)
+
+        self._tasks.start(N_("Revisión final del libro"), run, "final")
+        return self.task_status()
+
+    def final_manual_prompt(self) -> dict | None:
+        """Modo manual: las instrucciones de la próxima parte del libro."""
+        self._check_idle()
+        return final_review.FinalReviewer(self._need_project()).manual_prompt()
+
+    def final_manual_import(self, text: str) -> dict:
+        """Modo manual: guarda lo que devolvió el chat para la parte copiada."""
+        self._check_idle()
+        p = self._need_project()
+        result = final_review.FinalReviewer(p).manual_import(text)
+        return dict(result, estado=final_review.status(p))
+
+    def final_reset(self) -> dict:
+        """Para volver a leer el libro desde el principio."""
+        self._check_idle()
+        p = self._need_project()
+        final_review.reset(p)
+        return final_review.status(p)
+
+    def final_dismiss(self, observation: str) -> int:
+        """Quita una observación ya vista."""
+        self._check_idle()  # la revisión en curso también guarda observaciones
+        return final_review.dismiss(self._need_project(), observation)
 
     # -- buscar y reemplazar -------------------------------------------------------
 

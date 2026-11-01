@@ -98,12 +98,18 @@ el coste estimado.
    - ✅ Interfaz en inglés y portugués.
    - ✅ Corregir los avisos del control de calidad con un clic: lo mecánico al instante y con
      deshacer, lo demás con una propuesta de la IA (`qa_fix.py`, versión 0.3.1).
-   - Próximas versiones (en el orden que eligió el usuario el 19/10/2026):
-     - 0.3.2: renombrar proyectos y quitarlos de recientes; sugerencias y errores con un formulario
-       sin cuenta; «Apoyar el proyecto» (GitHub Sponsors, Cafecito y PayPal).
-     - 0.4.0: instrucciones para preparar el proyecto en la IA apenas se crea; revisión final del
-       libro completo con las notas de cada capítulo; lector de audiolibros con voces locales
-       gratuitas, una voz por personaje y exportación a MP3.
+   - ✅ Versión 0.3.2: renombrar proyectos y quitarlos de recientes; sugerencias y errores con un
+     formulario sin cuenta; «Apoyar el proyecto» (GitHub Sponsors, Cafecito y PayPal).
+   - ✅ «Primeros pasos» al crear un proyecto: elegir la IA, referencias y preparar el libro, también
+     copiando y pegando en el chat (versión 0.4.0).
+   - ✅ Revisión final del libro completo (`final_review.py`, versión 0.4.0): las dudas de la
+     traducción juntas en el control de calidad, y una IA que lee el libro en orden (original y
+     traducción) con una hoja de continuidad entre partes para encontrar incongruencias entre
+     capítulos; propuestas para aceptar o descartar y observaciones.
+   - Próximas versiones (en el orden que eligió el usuario el 19/10/2026; la 0.4.0 se partió en dos
+     entregas el 01/11/2026):
+     - 0.4.1: lector de audiolibros con voces locales gratuitas, una voz por personaje y
+       exportación a MP3.
      - 0.5.0: IA gratis que funciona en la PC (modelo abierto ya entrenado); diccionario del perfil
        y filtro de falsos positivos del control de calidad.
      - 0.6.0: digitalizar libros en papel con fotos o escaneos.

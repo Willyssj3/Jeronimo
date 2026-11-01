@@ -5,6 +5,8 @@ glosario no respetados, párrafos que quedaron igual que el original o mucho
 más cortos (posible omisión), palabras que quedaron en el idioma original,
 números distintos, signos de apertura (¿ ¡) que faltan, guiones en lugar de
 rayas de diálogo, espacios mal puestos y nombres escritos de varias formas.
+También junta las dudas que la IA dejó al traducir y las correcciones que
+propone la revisión final del libro (``final_review.py``).
 
 Son avisos para revisar, no errores seguros: cada uno se puede ignorar."""
 
@@ -22,6 +24,7 @@ from .i18n import N_, tr
 
 # clave → (nombre para mostrar, nivel)
 KINDS: dict[str, tuple[str, str]] = {
+    "final": (N_("Revisión final"), "aviso"),
     "glosario": (N_("Glosario no respetado"), "error"),
     "igual": (N_("Igual que el original"), "error"),
     "restos": (N_("Palabras sin traducir"), "error"),
@@ -32,6 +35,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "espacios": (N_("Espacios y puntuación"), "aviso"),
     "nombres": (N_("Nombres con varias grafías"), "aviso"),
     "formato": (N_("Formato"), "aviso"),
+    "dudas": (N_("Dudas de la traducción"), "aviso"),
 }
 
 # Palabras muy frecuentes del inglés que no existen en las lenguas de destino
@@ -234,6 +238,12 @@ class Checker:
 
         for warning in seg.get("avisos") or []:
             add("formato", tr(warning))
+
+        if seg.get("nota"):
+            add("dudas", seg["nota"])
+        fix = seg.get("sugerencia") or {}
+        if fix.get("origen") == "final":
+            add("final", fix.get("motivo") or tr("La revisión final propone un cambio."))
 
         ignored = set(seg.get("qa_ignorar") or [])
         return [i for i in found if i.tipo not in ignored]

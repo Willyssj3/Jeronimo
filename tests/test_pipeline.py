@@ -17,6 +17,8 @@ SEG_RE = re.compile(r'<seg id="(\d+)">(.*?)</seg>', re.DOTALL)
 REVIEW_RE = re.compile(r'<seg id="(\d+)"><source>(.*?)</source><translation>(.*?)</translation></seg>', re.DOTALL)
 QA_FIX_RE = re.compile(r'<seg id="(\d+)"><source>(.*?)</source><translation>(.*?)</translation><problem>(.*?)</problem></seg>',
                        re.DOTALL)
+FINAL_RE = re.compile(r'<seg id="(\d+)"><source>(.*?)</source><translation>(.*?)</translation>(?:<doubt>(.*?)</doubt>)?</seg>',
+                      re.DOTALL)
 
 
 class FakeAI(Provider):
@@ -49,6 +51,22 @@ class FakeAI(Provider):
         if "decide how to render each term" in user:
             return Completion('{"term": "Harrowgate", "translation": "Puertoarado", "note": "nombre parlante"}',
                               usage, self.model)
+        if "# Part of the book to review" in user:
+            # Revisión final simulada: corrige «HARROWGATE», responde las dudas, deja una
+            # observación y suma una línea a la hoja de continuidad que recibió.
+            previous = user.split("# Continuity sheet (from the previous parts)\n", 1)[1].split("\n\n#", 1)[0]
+            segs = FINAL_RE.findall(user.split("# Part of the book to review", 1)[1])
+            out = []
+            for n, _src, tgt, doubt in segs:
+                if "HARROWGATE" in tgt:
+                    out.append(f'<fix id="{n}"><text>{tgt.replace("HARROWGATE", "PUERTOARADO")}</text>'
+                               f'<why>En el resto del libro es Puertoarado.</why></fix>')
+                elif doubt:
+                    out.append(f'<ok id="{n}"><why>Resuelta con el resto del libro.</why></ok>')
+            out.append(f'<observation id="{segs[0][0]}">La edad de Mirela no coincide con la del capítulo anterior.</observation>')
+            sheet = ("" if previous.startswith("(Empty") else previous + "\n") + f"- Parte de {len(segs)} párrafos."
+            out.append(f"<sheet>\n{sheet}\n</sheet>")
+            return Completion("\n".join(out), usage, self.model)
         if "# Segments to fix" in user:
             # Corrector simulado de avisos de calidad: arregla «Harrowgate»; lo demás, lo da por bueno.
             out = []

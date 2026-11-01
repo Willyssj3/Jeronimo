@@ -60,10 +60,12 @@ convertir MOBI/AZW3.
   traducción, perfiles, paquete para Proyectos, lectura, modo manual con plan, formatos de entrada
   (todas en español, buscan los botones por su texto). `ui_qa_fix_test` (corregir los avisos con
   un clic, deshacer, unificar nombres, propuestas de la IA conectada y en modo manual),
-  `ui_proyectos_test` (renombrar proyectos, quitar de recientes y deshacer) y
+  `ui_proyectos_test` (renombrar proyectos, quitar de recientes y deshacer),
   `ui_primeros_pasos_test` (la tarjeta «Primeros pasos» de un proyecto nuevo, en modo manual y con
-  IA conectada) sirven en los tres idiomas: `correr.py ui_qa_fix_test.mjs 8771 en`,
-  `correr.py ui_proyectos_test.mjs 8772 pt`, `correr.py ui_primeros_pasos_test.mjs 8773 pt`.
+  IA conectada) y `ui_revision_final_test` (revisión final del libro: propuestas, dudas,
+  observaciones, empezar de nuevo y modo manual) sirven en los tres idiomas:
+  `correr.py ui_qa_fix_test.mjs 8771 en`, `correr.py ui_proyectos_test.mjs 8772 pt`,
+  `correr.py ui_primeros_pasos_test.mjs 8773 pt`, `correr.py ui_revision_final_test.mjs 8774 en`.
 - `python tools/prueba_actualizacion.py CARPETA_DIST`: prueba de punta a punta de la actualización
   automática con la app empaquetada (`pyinstaller` desde `packaging/`): un GitHub falso local
   sirve una «versión 9.9.9», la app vieja la descarga, se cierra, el ayudante cambia la carpeta y
@@ -90,10 +92,17 @@ convertir MOBI/AZW3.
   - `prompts.py` (instrucciones a la IA, en inglés; las notas para el usuario salen en el idioma de
     la interfaz), `translate.py` (traducción por bloques, modo manual, chats/modelos/planes),
     `knowledge.py` (guía de estilo, glosario oficial, análisis del libro, términos), `review.py`
-    (segunda pasada con IA), `qa.py` (control de calidad sin IA), `qa_fix.py` (corregir sus avisos:
-    lo mecánico al instante sobre el texto plano sin tocar las marcas, con una pila de «deshacer»
-    en `conocimiento/correcciones_calidad.json`; lo demás, una propuesta de la IA que queda como
-    `sugerencia` del párrafo con `origen: "calidad"`), `search.py` (buscar y reemplazar),
+    (segunda pasada con IA), `qa.py` (control de calidad sin IA; también junta las dudas que la IA
+    dejó al traducir, tipo `dudas`, y las propuestas de la revisión final, tipo `final`), `qa_fix.py`
+    (corregir sus avisos: lo mecánico al instante sobre el texto plano sin tocar las marcas, con una
+    pila de «deshacer» en `conocimiento/correcciones_calidad.json`; lo demás, una propuesta de la IA
+    que queda como `sugerencia` del párrafo con `origen: "calidad"`), `final_review.py` (revisión
+    final del libro completo: la IA lee el libro en orden, por partes grandes, con original,
+    traducción, resumen de cada capítulo, glosario y dudas, y pasa de una parte a la siguiente una
+    «hoja de continuidad» (personajes, tú/usted, nombres, datos); propone `sugerencia` con
+    `origen: "final"`, responde dudas en `qa_opinion` y deja observaciones; cada párrafo leído queda
+    con `revisado_final` y la hoja, las observaciones y la parte copiada en modo manual, en
+    `conocimiento/revision_final.json`), `search.py` (buscar y reemplazar),
     `profiles.py` (perfiles de autor), `cover.py` (portada traducida), `export_docs.py` (Word y PDF),
     `convert.py` + `pdf2epub.py` + `ocr.py` (convertir PDF, Word, TXT, FB2, MOBI a EPUB, con OCR),
     `updates.py` (versión nueva: aviso, descarga del ZIP, reemplazo de la carpeta con un ayudante
@@ -204,8 +213,10 @@ Pendiente, en este orden (lo fijó el usuario el 19/10/2026; una tarjeta de Trel
 2. **Versión 0.4.0** (en dos entregas, decisión del usuario del 01/11/2026): la 0.4.0 trae (a) ✅
    «Primeros pasos» al crear el proyecto (elegir la IA, referencias y preparar la guía de estilo,
    el glosario y el análisis, también con el chat de IA que use; hecho el 01/11/2026, sin
-   publicar) y (b) revisión final del libro completo, que busque errores e incongruencias usando
-   las notas que quedan en cada capítulo; la **0.4.1** trae (c) el lector de audiolibros: voces
+   publicar) y (b) ✅ revisión final del libro completo en «Control de calidad» (hecha el
+   01/11/2026, sin publicar): lista de dudas de la traducción sin IA y revisión con IA que lee
+   original y traducción (lo eligió el usuario) para encontrar incongruencias entre capítulos; la
+   **0.4.1** trae (c) el lector de audiolibros: voces
    neuronales gratis que funcionan en la PC (se descargan una vez, pidiendo permiso; el texto no
    sale de la PC), voces distintas por personaje (con IA; sin IA, al menos narrador y diálogos) y
    exportar a MP3.

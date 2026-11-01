@@ -5,6 +5,7 @@ las notas para el usuario, en el idioma de la interfaz."""
 
 from __future__ import annotations
 
+import html
 import json
 import re
 
@@ -301,6 +302,7 @@ QA_PROBLEMS = {
     "dialogo": "Dialogue punctuation: {detail} Rewrite the dialogue marks (and the narrator's asides) accordingly.",
     "signos": "Spanish opening question or exclamation marks: {detail}",
     "espacios": "Spacing and punctuation: {detail}",
+    "dudas": "While translating, this doubt was noted about the segment: “{detail}” Resolve it: correct the translation if needed; if it is already right, confirm it.",
 }
 
 
@@ -347,6 +349,102 @@ def parse_oks(text: str) -> dict[int, str]:
 
 def looks_like_qa_fix(text: str) -> bool:
     return bool(_FIX_RE.search(text or "") or _OK_RE.search(text or ""))
+
+
+# ---------------------------------------------------------------------------
+# Revisión final del libro completo
+
+FINAL_SYSTEM = """\
+You are a meticulous literary editor doing the final review of the complete translation of the book "{title}"{author_part} from {src} into {tgt}.
+{variant}
+You read the book in consecutive parts, in order. With each part you get the original and the translation of every segment, the summary of each chapter, the glossary, the doubts the translator noted while translating, and a continuity sheet with what the previous parts established. Look above all for what a chapter-by-chapter review cannot see:
+- names, nicknames, titles and recurring terms rendered in different ways, or the glossary not followed;
+- forms of address (for example tú/usted/vos) or registers that change between the same characters without a reason in the original;
+- facts that contradict earlier parts (ages, dates, places, relationships, descriptions), or a character's gender or number agreement changing;
+- mistranslations, omissions or additions that the context of the whole book makes evident;
+- the translator's doubts (<doubt>): resolve them with what you know of the whole book.
+Change as little as possible and keep the voice of the official translator described in the style guide. Do not rewrite for taste. If an inconsistency is already in the original, do not correct the translation: report it as an observation.
+
+Format rules:
+- The input comes as chapters, each with its segments: <seg id="N"><source>…</source><translation>…</translation></seg>, sometimes with a <doubt>…</doubt> inside.
+- For each segment that needs a change, answer <fix id="N"><text>the complete corrected translation of that segment</text><why>a very short reason, in {notes_lang}, saying what it is inconsistent with</why></fix>.
+- For each segment with a doubt that needs no change, answer <ok id="N"><why>a very short answer to the doubt, in {notes_lang}</why></ok>.
+- For problems that need the reader's judgment and are not solved by changing one segment (for example, an inconsistency that comes from the original), answer <observation id="N">a short explanation, in {notes_lang}</observation>, with the id of the segment where it shows.
+- In <text>, keep every <gN>…</gN> and <xN/> tag of the translation exactly once (move <gN> pairs with their words if needed) and keep &amp; &lt; &gt; escaped.
+- Always end with the updated continuity sheet, <sheet>…</sheet>: brief notes, in {notes_lang}, with what the next parts need to stay consistent: characters (translated name, gender, role, relationships), who addresses whom and how, recurring names and terms with their translation, key facts (ages, dates, places) and the tone. Keep what is still useful from the previous sheet and add what this part establishes; at most about 500 words.
+
+# Style guide
+{style_guide}
+
+# About the book
+{synopsis}
+"""
+
+FINAL_MANUAL_OUTPUT = """
+
+# Output format
+Write your whole answer inside ONE single code block (```), containing only the <fix>, <ok> and <observation> elements and, at the end, the <sheet> element. Do not write anything before or after the code block."""
+
+
+def final_system(*, title: str, author: str, src: str, tgt: str, variant: str,
+                 style_guide: str, synopsis: str) -> str:
+    return FINAL_SYSTEM.format(
+        title=title,
+        author_part=f" by {author}" if author else "",
+        src=lang_name(src),
+        tgt=lang_name(tgt),
+        variant=variant_line(variant, tgt),
+        style_guide=style_guide.strip() or NO_STYLE_GUIDE.format(tgt=lang_name(tgt)),
+        synopsis=synopsis.strip() or NO_SYNOPSIS,
+        notes_lang=notes_language(),
+    )
+
+
+def final_user(*, chapters: list[tuple[str, str, list[tuple[int, str, str, str]]]], glossary: list[dict],
+               sheet: str) -> str:
+    """``chapters``: (título, resumen, [(id, original, traducción, duda)]) de cada capítulo de la parte."""
+    parts = ["# Continuity sheet (from the previous parts)\n" + (sheet.strip() or "(Empty: this is the beginning of the book.)")]
+    if glossary:
+        lines = [f"- {g['termino']} → {g['traduccion']}" + (f" ({g['nota']})" if g.get("nota") else "") for g in glossary]
+        parts.append("# Glossary (mandatory renderings)\n" + "\n".join(lines))
+    blocks = []
+    for title, summary, segments in chapters:
+        head = f"## Chapter: {title}" + (f"\nSummary: {summary.strip()}" if summary else "")
+        segs = "\n".join(f'<seg id="{n}"><source>{src}</source><translation>{tgt}</translation>'
+                         + (f"<doubt>{html.escape(doubt, quote=False)}</doubt>" if doubt else "") + "</seg>"
+                         for n, src, tgt, doubt in segments)
+        blocks.append(head + "\n" + segs)
+    parts.append("# Part of the book to review\n" + "\n\n".join(blocks))
+    return "\n\n".join(parts)
+
+
+_OBSERVATION_RE = re.compile(r'<observation(?:\s+id\s*=\s*["\']?(\d+)["\']?)?\s*>(.*?)</observation\s*>',
+                             re.DOTALL | re.IGNORECASE)
+_SHEET_RE = re.compile(r"<sheet>(.*?)</sheet\s*>", re.DOTALL | re.IGNORECASE)
+
+
+def parse_observations(text: str) -> list[tuple[int | None, str]]:
+    """Observaciones ``(id del párrafo o None, texto)``."""
+    out = []
+    for m in _OBSERVATION_RE.finditer(text or ""):
+        body = _NL_RE.sub(" ", m.group(2)).strip()
+        if body:
+            out.append((int(m.group(1)) if m.group(1) else None, body))
+    return out
+
+
+def parse_sheet(text: str) -> str | None:
+    """La hoja de continuidad actualizada (None si la respuesta no la trae)."""
+    m = _SHEET_RE.search(text or "")
+    if not m:
+        return None
+    return "\n".join(line.strip() for line in m.group(1).strip().splitlines() if line.strip()) or None
+
+
+def looks_like_final(text: str) -> bool:
+    text = text or ""
+    return bool(_SHEET_RE.search(text) or _FIX_RE.search(text) or _OK_RE.search(text)
+                or _OBSERVATION_RE.search(text)) or "<nofixes" in text.lower()
 
 
 # ---------------------------------------------------------------------------

@@ -209,6 +209,17 @@ async function copyText(text) {
   }
 }
 
+/* Copia instrucciones para el chat de IA; si no se puede, las muestra para copiarlas a mano. */
+async function copyInstructions(text) {
+  if (await copyText(text)) return toast(t("Instrucciones copiadas. Pégalas en tu chat de IA."));
+  const ta = h("textarea", { class: "big" });
+  ta.value = text;
+  if (await modal(h("div", {}, h("p", {}, t("Pulsa «Copiar» para llevarte las instrucciones:")), ta), { ok: t("Copiar"), cancel: t("Cerrar") })) {
+    ta.select();
+    await copyText(text);
+  }
+}
+
 /* ---------------------------------------------------------------- texto marcado */
 
 const TOKEN_RE = /<(\/?)g(\d+)\s*>|<x(\d+)\s*\/?\s*>|<\/x\d+\s*>/g;
@@ -1603,8 +1614,9 @@ async function renderReview(v) {
   const qaBySeg = {};
   if (quality) {
     qaTypes = quality.tipos;
-    // Los avisos de formato ya se muestran en cada párrafo.
-    quality.problemas.filter((p) => p.tipo !== "formato").forEach((p) => (qaBySeg[p.n] = qaBySeg[p.n] || []).push(p));
+    // Los avisos de formato, las notas de la IA y las propuestas ya se muestran en cada párrafo.
+    quality.problemas.filter((p) => !["formato", "dudas", "final"].includes(p.tipo))
+      .forEach((p) => (qaBySeg[p.n] = qaBySeg[p.n] || []).push(p));
   }
   if (state.focusSeg !== null && state.focusSeg !== undefined) reviewFilter = "todos";
 
@@ -1760,7 +1772,8 @@ function segmentRow(data, s, issues = []) {
     };
     suggestion = h("div", { class: "suggestion" },
       h("div", { class: "row" },
-        h("span", { class: "eyebrow", style: "margin:0" }, s.sugerencia.origen === "calidad" ? t("Propuesta del control de calidad") : t("Sugerencia de la revisión")),
+        h("span", { class: "eyebrow", style: "margin:0" }, s.sugerencia.origen === "calidad" ? t("Propuesta del control de calidad")
+          : s.sugerencia.origen === "final" ? t("Propuesta de la revisión final") : t("Sugerencia de la revisión")),
         s.sugerencia.motivo ? h("span", { class: "muted small", style: "font-style:italic" }, s.sugerencia.motivo) : null),
       diffView(s.tgt || "", s.sugerencia.texto, marks),
       (s.sugerencia.avisos || []).map((w) => h("span", { class: "warn small" }, t(w))),
@@ -1993,12 +2006,13 @@ function qaRecentList() {
 }
 
 async function renderQuality(v) {
-  let r = await guard(() => rpc("quality"));
+  let [r, fin] = await Promise.all([guard(() => rpc("quality")), guard(() => rpc("final_status"))]);
   if (!r) return;
   const manual = state.summary.proveedor.tipo === "manual";
   const busy = !!(state.task && state.task.activa);
   let filter = r.resumen[state.qaFilter] ? state.qaFilter : "";
   const recent = qaRecentList();
+  const finalBox = h("div", {});
   const chips = h("div", { class: "qa-summary" });
   const tools = h("div", { class: "row qa-tools" });
   const recentBox = h("div", {});
@@ -2009,11 +2023,13 @@ async function renderQuality(v) {
   const reload = async () => {
     const main = $("#main");
     const y = main ? main.scrollTop : 0;
-    const fresh = await guard(() => rpc("quality"));
+    const [fresh, freshFin] = await Promise.all([guard(() => rpc("quality")), guard(() => rpc("final_status"))]);
     if (!fresh) return;
     r = fresh;
+    fin = freshFin || fin;
     if (!r.resumen[filter]) filter = "";
     draw();
+    drawFinal();
     if (main) main.scrollTop = y;
   };
 
@@ -2121,16 +2137,7 @@ async function renderQuality(v) {
     }
     manualInfo.textContent = t("Instrucciones copiadas: {parrafos} ({caracteres} caracteres).", { parrafos: plural(p.parrafos, t("párrafo"), t("párrafos")), caracteres: fmt(p.caracteres) }) +
       (p.restantes ? " " + t("Después quedan {resto}.", { resto: plural(p.restantes, t("párrafo"), t("párrafos")) }) : "");
-    if (await copyText(p.texto)) {
-      toast(t("Instrucciones copiadas. Pégalas en tu chat de IA."));
-      return;
-    }
-    const ta = h("textarea", { class: "big" });
-    ta.value = p.texto;
-    if (await modal(h("div", {}, h("p", {}, t("Pulsa «Copiar» para llevarte las instrucciones:")), ta), { ok: t("Copiar"), cancel: t("Cerrar") })) {
-      ta.select();
-      await copyText(p.texto);
-    }
+    await copyInstructions(p.texto);
   };
   const importManual = async (thenCopy) => {
     if (!manualOut.value.trim()) return toast(t("Pega primero la respuesta del chat."), true);
@@ -2171,6 +2178,96 @@ async function renderQuality(v) {
     await copyManual();
   };
 
+  /* Revisión final: la IA lee todo el libro en orden y busca lo que no coincide entre capítulos. */
+  let finalOpen = !!(fin && fin.copiada);
+  const finalOut = h("textarea", { placeholder: t("Pega aquí la respuesta completa del chat (el bloque de código que termina con <sheet>).") });
+  const finalInfo = h("p", { class: "muted small", style: "margin:0" });
+  const copyFinal = async () => {
+    const p = await guard(() => rpc("final_manual_prompt"));
+    if (p === undefined) return;
+    if (p === null) {
+      toast(t("La revisión final ya leyó todo lo traducido."));
+      finalOpen = false;
+      return reload();
+    }
+    finalInfo.textContent = t("Instrucciones copiadas: {parrafos} ({caracteres} caracteres).", { parrafos: plural(p.parrafos, t("párrafo"), t("párrafos")), caracteres: fmt(p.caracteres) }) +
+      (p.partes > 1 ? " " + t("Después quedan {resto}.", { resto: plural(p.partes - 1, t("parte"), t("partes")) }) : "");
+    await copyInstructions(p.texto);
+  };
+  const importFinal = async (thenCopy) => {
+    if (!finalOut.value.trim()) return toast(t("Pega primero la respuesta del chat."), true);
+    const res = await guard(() => rpc("final_manual_import", finalOut.value));
+    if (!res) return;
+    finalOut.value = "";
+    finalInfo.textContent = "";
+    const imported = t("Importado: {propuestas}, {dudas} y {observaciones}.", {
+      propuestas: plural(res.sugerencias, t("propuesta nueva"), t("propuestas nuevas")),
+      dudas: plural(res.dudas, t("duda resuelta"), t("dudas resueltas")),
+      observaciones: plural(res.observaciones, t("observación"), t("observaciones")) });
+    toast(res.hoja ? imported : `${imported} ${t("La respuesta llegó sin la hoja de continuidad: la parte siguiente usa la anterior.")}`, !res.hoja);
+    if (!thenCopy || !res.estado.pendientes) finalOpen = false;
+    await reload();
+    if (thenCopy && res.estado.pendientes) await copyFinal();
+  };
+  const startFinal = () => {
+    if (!manual) return startTask(() => rpc("final_start"));
+    finalOpen = true;
+    drawFinal();
+    return copyFinal();
+  };
+  const restartFinal = async () => {
+    if (!(await modal(t("¿Leer de nuevo todo el libro? Las observaciones se borran; las propuestas sin resolver se conservan."), { ok: t("Empezar de nuevo") }))) return;
+    if (await guard(() => rpc("final_reset"))) await reload();
+  };
+  const dismissFinal = async (o) => {
+    if ((await guard(() => rpc("final_dismiss", o.id))) !== undefined) await reload();
+  };
+  const drawFinal = () => {
+    finalBox.textContent = "";
+    if (!fin || !fin.parrafos) return;
+    const done = fin.revisados >= fin.parrafos;
+    const progress = !fin.revisados ? null
+      : done ? t("Ya leyó todo el libro.")
+      : t("Leído: {revisados} de {parrafos}.", { revisados: fmt(fin.revisados), parrafos: plural(fin.parrafos, t("párrafo"), t("párrafos")) });
+    const panel = finalOpen && manual && !done;
+    const action = done || panel ? null
+      : h("button", { class: "gold", disabled: busy, onclick: startFinal },
+        fin.revisados ? t("Seguir la revisión") : manual ? t("Revisar con tu chat") : t("Revisar el libro completo"));
+    const observations = fin.observaciones || [];
+    put(finalBox, h("div", { class: "card final-review stack" },
+      h("div", { class: "eyebrow", style: "margin:0" }, t("Revisión final")),
+      h("h3", { style: "margin:0" }, t("Revisa el libro completo con IA")),
+      h("p", { class: "muted small", style: "margin:0" },
+        t("La IA lee el libro en orden, original y traducción, con el resumen de cada capítulo, el glosario y las dudas que quedaron. Busca lo que no coincide entre capítulos: nombres o términos traducidos de dos formas, quién trata de tú o de usted a quién, datos distintos. Sus propuestas aparecen abajo, en «Revisión final», para aceptarlas o descartarlas.")),
+      fin.capitulos_sin_traducir && !done ? h("div", { class: "warn small" },
+        t("Todavía falta traducir {capitulos}: conviene hacerla al terminar el libro.", { capitulos: plural(fin.capitulos_sin_traducir, t("capítulo"), t("capítulos")) })) : null,
+      h("div", { class: "row" },
+        progress ? h("span", { class: "muted small" }, progress) : null,
+        h("div", { class: "spacer" }),
+        fin.revisados ? h("button", { class: "small ghost", disabled: busy, onclick: restartFinal }, t("Empezar de nuevo")) : null,
+        action),
+      panel ? h("div", { class: "manual stack final-manual" },
+        h("ol", { class: "small", style: "margin:0;padding-left:1.2em;line-height:1.6" },
+          h("li", {}, t("Pulsa «Copiar instrucciones» y pégalas en tu chat de IA.")),
+          h("li", {}, t("Cuando termine, copia la respuesta con el botón de copiar del bloque de código.")),
+          h("li", {}, t("Pégala aquí e impórtala. Sigue así, parte por parte, hasta terminar el libro."))),
+        h("div", { class: "row" }, h("button", { onclick: copyFinal }, t("Copiar instrucciones")), finalInfo,
+          h("div", { class: "spacer" }),
+          h("button", { class: "small ghost", onclick: () => { finalOpen = false; drawFinal(); } }, t("Cerrar"))),
+        finalOut,
+        h("div", { class: "row end" },
+          h("button", { class: "ghost", onclick: () => importFinal(false) }, t("Solo importar")),
+          h("button", { class: "gold", onclick: () => importFinal(true) }, t("Importar y copiar la siguiente")))) : null,
+      observations.length ? h("div", { class: "final-notes" },
+        h("h4", {}, t("Observaciones de la IA"), h("span", { class: "muted small" }, ` · ${fmt(observations.length)}`)),
+        observations.map((o) => h("div", { class: "qa-row" },
+          h("span", { class: "dot aviso" }),
+          h("div", { style: "min-width:0" }, h("div", {}, h("strong", {}, o.titulo)), h("div", { class: "ai-text" }, o.texto)),
+          h("div", { class: "row qa-actions" },
+            o.doc !== null ? h("button", { class: "small ghost", onclick: () => { state.focusSeg = o.n; go("revision", o.doc); } }, t("Revisar")) : null,
+            h("button", { class: "small ghost", disabled: busy, title: t("Ya la vi: quitarla de la lista"), onclick: () => dismissFinal(o) }, t("Listo")))))) : null));
+  };
+
   const row = (p, showProposal) => {
     const actions = h("div", { class: "row qa-actions" });
     if (!p.sugerencia && p.opinion === undefined) {
@@ -2185,17 +2282,20 @@ async function renderQuality(v) {
           onclick: () => unify(p) }, t("Unificar…")));
       }
     }
-    actions.append(
-      h("button", { class: "small ghost", onclick: () => { state.focusSeg = p.n; go("revision", p.doc); } }, t("Revisar")),
-      h("button", { class: "small ghost", title: t("No volver a avisar de esto"), onclick: async () => {
+    actions.append(h("button", { class: "small ghost", onclick: () => { state.focusSeg = p.n; go("revision", p.doc); } }, t("Revisar")));
+    // Una propuesta de la revisión final se acepta o se descarta: no hay nada que ignorar.
+    if (p.tipo !== "final") {
+      actions.append(h("button", { class: "small ghost", title: t("No volver a avisar de esto"), onclick: async () => {
         if (await guard(() => rpc("quality_ignore", p.doc, p.n, p.tipo, p.clave || ""))) await reload();
       } }, t("Ignorar")));
+    }
     let proposal = null;
     if (p.sugerencia && showProposal) {
       proposal = h("div", { class: "qa-proposal" },
         h("div", { class: "row" },
           h("span", { class: "eyebrow", style: "margin:0" }, t("Propuesta de la IA")),
-          p.sugerencia.motivo ? h("span", { class: "muted small", style: "font-style:italic" }, p.sugerencia.motivo) : null),
+          // En la revisión final, el motivo ya es el texto del aviso.
+          p.sugerencia.motivo && p.tipo !== "final" ? h("span", { class: "muted small", style: "font-style:italic" }, p.sugerencia.motivo) : null),
         diffView(p.tgt || "", p.sugerencia.texto, {}),
         (p.sugerencia.avisos || []).map((w) => h("span", { class: "warn small" }, t(w))),
         h("div", { class: "row" },
@@ -2208,7 +2308,8 @@ async function renderQuality(v) {
       h("span", { class: "dot " + p.nivel, title: p.nivel === "error" ? t("Probable error") : t("Para revisar") }),
       h("div", { style: "min-width:0" },
         h("div", {}, h("strong", {}, r.tipos[p.tipo].nombre), h("span", { class: "muted" }, ` · §${p.n}`)),
-        h("div", {}, p.mensaje),
+        // Las dudas y los motivos de la revisión final los escribe la IA.
+        h("div", { class: ["dudas", "final"].includes(p.tipo) ? "ai-text" : null }, p.mensaje),
         p.fragmento && !(p.sugerencia && showProposal) ? h("div", { class: "frag" }, p.fragmento) : null,
         proposal,
         p.opinion !== undefined ? h("div", { class: "note small qa-opinion" },
@@ -2290,6 +2391,7 @@ async function renderQuality(v) {
     }
   };
   draw();
+  drawFinal();
   put(v,
     pageHead(t("Paso 4 de 5 · Revisión"), t("Control de calidad"),
       t("Revisa toda la traducción sin gastar IA: términos del glosario, párrafos que pueden haber quedado incompletos, palabras en el idioma original, números, signos de apertura, rayas de diálogo y nombres escritos de varias formas. Lo mecánico se corrige con un clic y se puede deshacer; para lo demás, la IA propone una corrección que aceptas o descartas. Si un aviso no es un error, ignóralo.")),
@@ -2298,7 +2400,7 @@ async function renderQuality(v) {
       h("div", { class: "spacer" }),
       h("span", { class: "muted small" }, t("{parrafos} párrafos revisados", { parrafos: fmt(r.parrafos) })),
       h("button", { class: "ghost small", onclick: () => render() }, t("Volver a revisar"))),
-    chips, tools, recentBox, manualBox, list);
+    finalBox, chips, tools, recentBox, manualBox, list);
 }
 
 /* ---------------------------------------------------------------- buscar y reemplazar */
