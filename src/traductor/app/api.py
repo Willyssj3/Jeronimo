@@ -564,6 +564,8 @@ class Api:
                                                       opts.get("plan_manual", "pago"))
         if "firma" in values:
             p.config["firma"] = bool(values["firma"])
+        if "guia_inicial" in values:
+            p.config["guia_inicial"] = bool(values["guia_inicial"])
         if "bloques_livianos" in values:
             p.config.setdefault("opciones", {})["bloques_livianos"] = bool(values["bloques_livianos"])
         if "bloque_manual" in values:
@@ -606,6 +608,7 @@ class Api:
             "bloques_livianos": bool((cfg.get("opciones") or {}).get("bloques_livianos")),
             "perfil_autor": cfg.get("perfil_autor", ""),
             "firma": p.signed,
+            "guia_inicial": bool(cfg.get("guia_inicial", True)),  # la tarjeta «Primeros pasos»
             "paquete": self._package_state(p),
             "proveedor": prov,
             "tiene_clave": kind in LOCAL_KINDS or bool(get_api_key(kind)),

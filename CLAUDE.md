@@ -59,9 +59,11 @@ convertir MOBI/AZW3.
 - Pruebas incluidas: flujo completo (`ui_test`), revisión, calidad, buscar y reemplazar, borrar
   traducción, perfiles, paquete para Proyectos, lectura, modo manual con plan, formatos de entrada
   (todas en español, buscan los botones por su texto). `ui_qa_fix_test` (corregir los avisos con
-  un clic, deshacer, unificar nombres, propuestas de la IA conectada y en modo manual) y
-  `ui_proyectos_test` (renombrar proyectos, quitar de recientes y deshacer) sirven en los tres
-  idiomas: `correr.py ui_qa_fix_test.mjs 8771 en`, `correr.py ui_proyectos_test.mjs 8772 pt`.
+  un clic, deshacer, unificar nombres, propuestas de la IA conectada y en modo manual),
+  `ui_proyectos_test` (renombrar proyectos, quitar de recientes y deshacer) y
+  `ui_primeros_pasos_test` (la tarjeta «Primeros pasos» de un proyecto nuevo, en modo manual y con
+  IA conectada) sirven en los tres idiomas: `correr.py ui_qa_fix_test.mjs 8771 en`,
+  `correr.py ui_proyectos_test.mjs 8772 pt`, `correr.py ui_primeros_pasos_test.mjs 8773 pt`.
 - `python tools/prueba_actualizacion.py CARPETA_DIST`: prueba de punta a punta de la actualización
   automática con la app empaquetada (`pyinstaller` desde `packaging/`): un GitHub falso local
   sirve una «versión 9.9.9», la app vieja la descarga, se cierra, el ayudante cambia la carpeta y
@@ -117,6 +119,10 @@ convertir MOBI/AZW3.
   vez, y antes la consulta de versión nueva guardaba una copia vieja y borraba recientes.
 - El proyecto tiene `nombre` (el que se ve y se puede cambiar; da nombre a los archivos exportados)
   y `titulo` (el título original del libro, que va en las instrucciones a la IA y no cambia).
+- «Primeros pasos» (`firstStepsCard` en `app.js`): tarjeta del resumen mientras el libro no está
+  preparado (elegir la IA, referencias y preparar con IA; en modo manual muestra ahí mismo los
+  pasos para copiar y pegar en el chat). Se va sola al terminar; «Ocultar» guarda
+  `guia_inicial: false` en `proyecto.json`.
 - `packaging/`: PyInstaller (`Jeronimo.spec`, carpeta con `Jeronimo.exe` y `_internal`),
   `LEEME.txt` (va dentro de la carpeta), prueba del OCR de Windows. `.github/workflows/build.yml`:
   pruebas en Linux, compilación en Windows y publicación. **Se distribuye solo como carpeta
@@ -195,12 +201,14 @@ Pendiente, en este orden (lo fijó el usuario el 19/10/2026; una tarjeta de Trel
    - **GitHub Sponsors** (https://github.com/sponsors/Willyssj3): aprobado y sumado el 01/11/2026
      en `support.LINKS`, `FUNDING.yml` (`github: [Willyssj3]`) y el README. En la app aparece con
      la próxima versión que se publique.
-2. **Versión 0.4.0**: (a) al crear el proyecto, dar ya las instrucciones para armarlo en el chat de
-   IA que use, con la guía de estilo y el glosario; (b) revisión final del libro completo, que
-   busque errores e incongruencias usando las notas que quedan en cada capítulo; (c) lector de
-   audiolibros: voces neuronales gratis que funcionan en la PC (se descargan una vez, pidiendo
-   permiso; el texto no sale de la PC), voces distintas por personaje (con IA; sin IA, al menos
-   narrador y diálogos) y exportar a MP3.
+2. **Versión 0.4.0** (en dos entregas, decisión del usuario del 01/11/2026): la 0.4.0 trae (a) ✅
+   «Primeros pasos» al crear el proyecto (elegir la IA, referencias y preparar la guía de estilo,
+   el glosario y el análisis, también con el chat de IA que use; hecho el 01/11/2026, sin
+   publicar) y (b) revisión final del libro completo, que busque errores e incongruencias usando
+   las notas que quedan en cada capítulo; la **0.4.1** trae (c) el lector de audiolibros: voces
+   neuronales gratis que funcionan en la PC (se descargan una vez, pidiendo permiso; el texto no
+   sale de la PC), voces distintas por personaje (con IA; sin IA, al menos narrador y diálogos) y
+   exportar a MP3.
 3. **Versión 0.5.0**: (a) **IA gratis en la PC**: un modelo abierto ya entrenado (no se entrena uno
    desde cero), que se descarga con un clic y permiso, corre dentro de la app sin instalar nada
    aparte y se elige según la memoria y la placa de video (la PC del usuario tiene 4 GB de video);

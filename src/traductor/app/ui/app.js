@@ -749,6 +749,56 @@ function costText(est) {
   return `≈ ${money(est.coste_usd)} USD`;
 }
 
+/* Primeros pasos de un proyecto nuevo: elegir la IA, sumar referencias y preparar el libro con la IA
+   (guía de estilo, glosario y análisis). En modo manual, las instrucciones se copian ahí mismo.
+   Se va sola cuando el libro queda preparado, y se puede ocultar. */
+function firstStepsCard(s, provName) {
+  const refs = s.referencias.length > 0;
+  const prepared = s.sinopsis && (!refs || (s.estilo && s.glosario > 0));
+  if (prepared || !s.guia_inicial) return null;
+  const manual = s.proveedor.tipo === "manual";
+  const aiReady = manual || s.tiene_clave;
+  const reload = async (summary) => {
+    state.summary = summary || await rpc("project_summary");
+    render();
+  };
+  const useChat = async () => {
+    if (await guard(() => rpc("set_provider", { tipo: "manual" }, ""))) await reload();
+  };
+  const hide = async () => {
+    const summary = await guard(() => rpc("set_settings", { guia_inicial: false }));
+    if (summary) await reload(summary);
+  };
+  const steps = prepChecks(s).filter(([, , , enabled]) => enabled).map(([id]) => id);
+  const step = (done, title, text, ...actions) => h("li", { class: done ? "done" : "" },
+    h("div", { class: "grow" }, h("strong", {}, title), h("div", { class: "muted small" }, text)),
+    h("div", { class: "row", style: "flex-wrap:nowrap" }, actions.flat()));
+  return h("div", { class: "card first-steps stack" },
+    h("div", { class: "row" },
+      h("div", { class: "eyebrow", style: "margin:0" }, t("Primeros pasos")),
+      h("div", { class: "spacer" }),
+      h("button", { class: "link inline small", onclick: hide }, t("Ocultar"))),
+    h("h3", { style: "margin:0" }, t("Prepara el libro con tu IA")),
+    h("p", { class: "small", style: "margin:0" }, t("Antes de traducir, la IA arma la guía de estilo, el glosario y el análisis del libro, para traducir con la voz del traductor oficial. Son tres pasos:")),
+    h("ol", { class: "steps" },
+      step(aiReady, t("Elige tu IA"),
+        aiReady ? (manual ? [t("Modo manual"), manualChoice(s).chat.nombre].join(" · ") : provName)
+          : t("Con una clave (Claude, Gemini, OpenAI…) o copiando y pegando en el chat que ya usas, sin clave."),
+        aiReady ? h("button", { class: "small ghost", onclick: () => go("ia") }, t("Cambiar"))
+          : [h("button", { class: "small gold", onclick: useChat }, t("Usar mi chat")),
+            h("button", { class: "small ghost", onclick: () => go("ia") }, t("Usar una clave"))]),
+      step(refs, t("Libros de referencia (recomendado)"),
+        refs ? s.referencias.map((r) => r.nombre).join(", ")
+          : t("Otro libro del autor con su traducción oficial: de ahí la IA aprende el estilo del traductor y su glosario. Si no tienes, puedes seguir igual."),
+        h("button", { class: "small ghost", onclick: () => go("referencias") }, refs ? t("Ver") : t("Agregar"))),
+      step(false, t("Preparar con IA"),
+        refs ? t("Guía de estilo, glosario oficial, análisis del libro y propuesta de términos.")
+          : t("Análisis del libro y propuesta de términos. La guía de estilo y el glosario oficial necesitan un libro de referencia."),
+        aiReady && !manual ? h("button", { class: "small gold", disabled: !!(state.task && state.task.activa),
+          onclick: () => startTask(() => rpc("prepare", steps)) }, t("Preparar ahora")) : null)),
+    aiReady && manual ? manualPrepPanel(prepChecks(s)) : null);
+}
+
 /* Cambia el nombre que se ve del proyecto: la carpeta y el título del libro (que usa la IA) quedan igual. */
 async function renameProject() {
   const input = h("input", { type: "text", maxlength: 120, value: state.summary.nombre || state.summary.titulo || "",
@@ -796,6 +846,7 @@ function renderSummary(v) {
     svgIcon("pluma"), t("Cambiar nombre")));
   put(v,
     head,
+    firstStepsCard(s, provName),
     h("div", { class: "card" },
       h("div", { class: "row" }, h("strong", {}, t("Progreso: {hechos} %", { hechos: pct(prog.hechos, prog.total) })), h("div", { class: "progress" }, h("div", { style: `width:${pct(prog.hechos, prog.total)}%` })),
         h("button", { class: "gold", onclick: () => go(nextStep.go) }, t("Seguir: {title}", { title: nextStep.title }))),
@@ -1132,12 +1183,7 @@ async function renderKnowledge(v) {
     } else {
       const s = state.summary;
       const manual = s.proveedor.tipo === "manual";
-      const checks = [
-        ["estilo", t("Guía de estilo"), t("Analiza las traducciones oficiales y escribe la guía (reemplaza la actual)."), s.referencias.length > 0],
-        ["glosario", t("Glosario oficial"), t("Cómo tradujo el traductor oficial los nombres y términos frecuentes (se añaden al glosario)."), s.referencias.length > 0],
-        ["analisis", t("Análisis del libro"), t("Lee el libro entero: sinopsis, resumen de cada capítulo y lista de personajes y términos."), true],
-        ["terminos", t("Proponer términos"), t("Propone cómo traducir los términos del libro que aún no están en el glosario."), true],
-      ];
+      const checks = prepChecks(s);
       if (manual) {
         put(body, manualPrepPanel(checks));
         return;
@@ -1157,6 +1203,17 @@ async function renderKnowledge(v) {
   drawBody();
   put(v, pageHead(t("Paso 3 de 5"), t("Estilo y glosario"), t("Todo lo que la IA sabe del libro y del estilo que debe imitar. Revisa y corrige lo que quieras: tus cambios mandan.")),
     tabs, body);
+}
+
+/* Los pasos de la preparación con IA: [id, título, qué hace, ¿se puede?]. */
+function prepChecks(s) {
+  const refs = s.referencias.length > 0;
+  return [
+    ["estilo", t("Guía de estilo"), t("Analiza las traducciones oficiales y escribe la guía (reemplaza la actual)."), refs],
+    ["glosario", t("Glosario oficial"), t("Cómo tradujo el traductor oficial los nombres y términos frecuentes (se añaden al glosario)."), refs],
+    ["analisis", t("Análisis del libro"), t("Lee el libro entero: sinopsis, resumen de cada capítulo y lista de personajes y términos."), true],
+    ["terminos", t("Proponer términos"), t("Propone cómo traducir los términos del libro que aún no están en el glosario."), true],
+  ];
 }
 
 function manualPrepPanel(checks) {

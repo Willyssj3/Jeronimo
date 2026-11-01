@@ -210,3 +210,9 @@ def test_update_check_does_not_overwrite_other_settings(api, monkeypatch):
     info = api.app_info()
     assert info["recientes"][0]["nombre"] == "Cambiado mientras se consultaba"
     assert api._settings()["actualizacion"]["ultima"]["version"] == "0.0.1"
+
+
+def test_first_steps_guide_can_be_hidden(api):
+    assert api.project_summary()["guia_inicial"] is True
+    assert api.set_settings({"guia_inicial": False})["guia_inicial"] is False
+    assert api.project_summary()["guia_inicial"] is False
