@@ -64,7 +64,8 @@ ofrece instalarlo.
 
 1. **Nuevo proyecto**: elige el EPUB que quieres traducir, el idioma y la variante (por
    ejemplo, español rioplatense o de España). ¿Tu libro está en PDF, Word o Kindle? En la
-   misma pantalla de inicio lo conviertes a EPUB.
+   misma pantalla de inicio lo conviertes a EPUB. La tarjeta «Primeros pasos» te guía con lo
+   que sigue.
 2. **Referencias**: agrega otros libros del autor con su traducción oficial. La app los
    empareja y te muestra la calidad del emparejamiento.
 3. **Inteligencia artificial**: elige tu IA y pega tu clave (se guarda en el almacén
@@ -103,6 +104,8 @@ ofrece instalarlo.
 - **Correcciones con un clic**: lo mecánico (signos, espacios, rayas, nombres) se arregla al
   instante y se puede deshacer; para lo demás, la IA propone una corrección que aceptas o
   descartas.
+- **Revisión final del libro completo**: la IA lee original y traducción de punta a punta y
+  propone arreglos para lo que no coincide entre capítulos (nombres, tuteo o usted, datos).
 - **Buscar y reemplazar** en todo el libro, con deshacer.
 - **Lectura en voz alta** del capítulo, como en un lector, para detectar frases torpes.
 - Borrar la traducción de un capítulo y recuperarla si te arrepientes.
@@ -129,7 +132,7 @@ ofrece instalarlo.
 <table>
   <tr>
     <td width="50%"><img src="docs/capturas/sugerencia.png" alt="Segunda pasada con IA: sugerencias para aceptar o descartar"><br><sub><b>Segunda pasada con IA</b>: cada sugerencia aparece debajo de su párrafo.</sub></td>
-    <td width="50%"><img src="docs/capturas/calidad.png" alt="Control de calidad"><br><sub><b>Control de calidad</b>: avisos sin gastar IA, que se corrigen con un clic.</sub></td>
+    <td width="50%"><img src="docs/capturas/calidad.png" alt="Control de calidad"><br><sub><b>Control de calidad</b>: la revisión final del libro y los avisos que se corrigen con un clic.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/capturas/glosario.png" alt="Glosario"><br><sub><b>Estilo y glosario</b>: lo oficial, lo que propone la IA y lo que decides tú.</sub></td>
