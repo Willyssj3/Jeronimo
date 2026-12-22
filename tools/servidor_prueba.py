@@ -55,9 +55,12 @@ def main() -> int:
     from helpers import make_epub
     from test_pipeline import BODY, REF_SRC, REF_TGT, FakeAI
 
-    from traductor import i18n
+    from traductor import i18n, updates
     from traductor.app.api import Api
     from traductor.app.server import serve
+
+    # Sin consultar GitHub: permite 60 consultas por hora a cada conexión y las pruebas las agotaban.
+    updates.latest_release = lambda *a, **k: None
 
     work.mkdir(parents=True, exist_ok=True)
     chapters = [("The Harbor", BODY),

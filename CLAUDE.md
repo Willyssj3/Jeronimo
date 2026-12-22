@@ -205,9 +205,9 @@ convertir MOBI/AZW3.
 
 ## Estado y pendientes
 
-Versión publicada: **0.4.0** (22/12/2026: «Primeros pasos», revisión final del libro completo,
-dudas de la traducción juntas, GitHub Sponsors y el arreglo de «Acceso denegado»; la actualización
-real de la 0.3.2 a la 0.4.0 se probó y anduvo). La 0.3.2 trajo renombrar proyectos y quitarlos de
+Versión publicada: **0.4.1** (22/12/2026: audiolibros con voces naturales; la 0.4.0
+publicada se actualizó sola a la 0.4.1). La 0.4.0 (22/12/2026) trajo «Primeros pasos», revisión final del libro completo,
+dudas de la traducción juntas, GitHub Sponsors y el arreglo de «Acceso denegado». La 0.3.2 trajo renombrar proyectos y quitarlos de
 recientes, sugerencias y errores con el formulario del usuario y «Apoyar el proyecto» con Cafecito
 y PayPal. La 0.3.0 fue la primera portable, con actualización automática, interfaz en inglés y portugués y la página final «Traducido con Jerónimo» al exportar;
 la 0.3.1 suma la corrección de los avisos de calidad con un clic (`qa_fix.py`): lo mecánico (signos
@@ -242,11 +242,12 @@ Pendiente, en este orden (lo fijó el usuario el 19/10/2026; una tarjeta de Trel
    el glosario y el análisis, también con el chat de IA que use) y (b) ✅ revisión final
    del libro completo en «Control de calidad» (falta probarla con un libro real): lista de dudas de la traducción sin IA y revisión con IA que lee
    original y traducción (lo eligió el usuario) para encontrar incongruencias entre capítulos.
-   **La 0.4.1 está hecha y sin publicar** (22/12/2026, el usuario eligió
-   Pocket TTS y las voces, y por ahora solo español): (c) audiolibros con voces naturales que
+   La **0.4.1**, publicada el 22/12/2026 (notas en
+   `docs/versiones/v0.4.1.md`; el usuario eligió Pocket TTS y las voces, y por ahora solo español),
+   trae (c) ✅ audiolibros con voces naturales que
    funcionan en la PC sin placa de video, otra voz para los diálogos o una por personaje, MP3 por
-   capítulo y escuchar cualquier EPUB sin traducirlo. Para publicarla faltan el número, las notas y
-   las capturas. En Ideas de Trello queda una opción de «calidad alta» para placas de video
+   capítulo y escuchar cualquier EPUB sin traducirlo. Falta probar
+   con una IA real y un libro real la búsqueda de quién habla. En Ideas de Trello queda una opción de «calidad alta» para placas de video
    (VoxCPM2 o Audio8): suenan bien, pero son bastante más lentas.
 3. **Versión 0.5.0**: (a) **IA gratis en la PC**: un modelo abierto ya entrenado (no se entrena uno
    desde cero), que se descarga con un clic y permiso, corre dentro de la app sin instalar nada
