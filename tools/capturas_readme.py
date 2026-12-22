@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src"), str(ROOT / "tools" / "ui")]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src"), str(ROOT / "tools"), str(ROOT / "tools" / "ui")]
 
 CHAPTERS = [
     ("The Harbor",
@@ -91,7 +91,10 @@ def main() -> int:
     from helpers import make_epub
     from test_pipeline import REF_SRC, REF_TGT, FakeAI
 
+    from servidor_prueba import fake_voices
+
     from traductor import i18n, updates
+    from traductor.app import api as app_api
     from traductor.app.api import Api
 
     updates.latest_release = lambda *a, **k: None  # sin avisos de versión nueva en las capturas
@@ -129,6 +132,10 @@ def main() -> int:
     os.environ["APPDATA"] = str(work / "appdata")
     os.environ["USERPROFILE"] = r"C:\Users\Lector"  # rutas de ejemplo en lugar de las personales
     i18n.set_language("es")
+    folder = app_api.default_projects_dir
+    fake_voices(work)  # voces simuladas y ya «descargadas»: en las capturas no hace falta que suenen
+    app_api.default_projects_dir = folder  # la carpeta de ejemplo de C:\Users\Lector, no la de esta PC
+    (work / "voces-descargadas").write_text("sí", encoding="utf-8")
     api = Api(mode="navegador", provider_factory=lambda cfg: FakeAI())
     server, url = serve(api, port=8766, open_browser=False)
     threading.Thread(target=server.serve_forever, daemon=True).start()

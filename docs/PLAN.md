@@ -106,10 +106,10 @@ el coste estimado.
      traducción juntas en el control de calidad, y una IA que lee el libro en orden (original y
      traducción) con una hoja de continuidad entre partes para encontrar incongruencias entre
      capítulos; propuestas para aceptar o descartar y observaciones.
+   - ✅ Audiolibros (`voices.py` y `audiobook.py`, versión 0.4.1): voces naturales en español que
+     funcionan en la PC, una voz por personaje, MP3 por capítulo y escuchar cualquier EPUB.
    - Próximas versiones (en el orden que eligió el usuario el 19/10/2026; la 0.4.0 se partió en dos
      entregas el 01/11/2026):
-     - 0.4.1: lector de audiolibros con voces locales gratuitas, una voz por personaje y
-       exportación a MP3.
      - 0.5.0: IA gratis que funciona en la PC (modelo abierto ya entrenado); diccionario del perfil
        y filtro de falsos positivos del control de calidad.
      - 0.6.0: digitalizar libros en papel con fotos o escaneos.

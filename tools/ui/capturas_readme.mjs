@@ -102,6 +102,16 @@ await goTo("lectura", index["The Harbor"]);
 await page.waitForSelector(".reader-page");
 await shot("lectura");
 
+// Audiolibro con una voz por personaje (quién habla, puesto a mano).
+await call("audiobook_settings", { modo: "personajes", narrador: "paul", dialogos: "lola" });
+for (const [title, n, who] of [["The Harbor", 3, "El farero"], ["The Harbor", 4, "Mirela"], ["The Festival", 2, "Tobías"]]) {
+  await call("audiobook_set_speaker", index[title], n, who);
+}
+await call("audiobook_settings", { voces_personajes: { "El farero": "charles", Mirela: "alba", "Tobías": "giovanni" } });
+await goTo("audiolibro");
+await page.waitForSelector(".audiobook table");
+await shot("audiolibro");
+
 await goTo("exportar");
 await page.waitForSelector(".cover-img[src^='data:']");
 await page.locator(".cover-layout").evaluate((el) => el.closest(".card").scrollIntoView({ block: "start" }));

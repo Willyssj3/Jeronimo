@@ -75,6 +75,7 @@ ofrece instalarlo.
 5. **Capítulos**: traduce, revisa lado a lado (puedes editar cualquier párrafo o pedir que
    se retraduzca) y aprueba. Lo aprobado sirve de ejemplo para los capítulos siguientes.
 6. **Exportar**: genera el EPUB traducido o una edición bilingüe, y también Word o PDF.
+7. **Audiolibro** (si quieres): elige las voces y escúchalo, o guárdalo en MP3 para el teléfono.
 
 ## Todo lo que puede hacer
 
@@ -148,6 +149,9 @@ ofrece instalarlo.
   <tr>
     <td><img src="docs/capturas/inicio.png" alt="Pantalla de inicio"><br><sub><b>Inicio</b>: nuevo proyecto, recientes y conversión a EPUB.</sub></td>
     <td><img src="docs/capturas/resumen.png" alt="Resumen del proyecto"><br><sub><b>Resumen</b>: el progreso y el próximo paso.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/capturas/audiolibro.png" alt="Audiolibro: voces por personaje y MP3" width="50%"><br><sub><b>Audiolibro</b>: una voz por personaje y un MP3 por capítulo.</sub></td>
   </tr>
 </table>
 
