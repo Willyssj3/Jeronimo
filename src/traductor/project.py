@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import threading
+import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -54,19 +55,40 @@ def slugify(text: str) -> str:
     return text[:60] or "libro"
 
 
+# En Windows no se puede reemplazar un archivo que está abierto («Acceso denegado»), y la pantalla
+# lee el capítulo mientras la traducción lo guarda. Dentro de la app se lee y se guarda de a uno;
+# si el archivo lo tiene otro programa (un antivirus, una copia de seguridad), se espera un rato.
+_files_lock = threading.Lock()
+_BUSY_WAITS = (0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.5)  # segundos; en total, unos 3
+
+
+def _when_free(action):
+    for wait in (*_BUSY_WAITS, None):
+        try:
+            with _files_lock:
+                return action()
+        except PermissionError:
+            if wait is None:
+                raise
+        time.sleep(wait)  # sin el cerrojo: los demás archivos no tienen por qué esperar
+
+
 def write_json(path: Path, data) -> None:
     """Escritura atómica: nunca deja un JSON a medias si se corta la luz."""
+    text = json.dumps(data, ensure_ascii=False, indent=1)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+
+    def save():
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+
+    _when_free(save)
 
 
 def read_json(path: Path, default=None):
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
+        return json.loads(_when_free(lambda: path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return default
 

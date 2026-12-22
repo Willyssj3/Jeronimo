@@ -58,7 +58,11 @@ convertir MOBI/AZW3.
   `ref_es.epub` dentro de CARPETA). Imprime la dirección con su token.
 - `python tools/ui/correr.py ui_test.mjs [PUERTO] [es|en|pt]`: corre una prueba de pantalla de
   `tools/ui/` (Playwright) contra ese servidor; las capturas quedan en `pruebas-ui/` (ignorada por
-  Git). Requiere `npm install -g playwright` y `npx playwright install chromium`.
+  Git). Requiere `npm install -g playwright` y `npx playwright install chromium`. También falla si
+  la app registró un error imprevisto (`registro.txt`), aunque la pantalla haya seguido.
+- `python tools/ui/correr_todas.py [CUÁNTAS_A_LA_VEZ]`: corre todas, varias a la vez, y resume. Las
+  que fallan se repiten solas al final; una «dudosa» (falló con carga y sola anduvo) se investiga,
+  no se descarta: así aparecieron dos errores reales de la app.
 - Pruebas incluidas: flujo completo (`ui_test`), revisión, calidad, buscar y reemplazar, borrar
   traducción, perfiles, paquete para Proyectos, lectura, modo manual con plan, formatos de entrada
   (todas en español, buscan los botones por su texto). `ui_qa_fix_test` (corregir los avisos con
@@ -91,6 +95,9 @@ convertir MOBI/AZW3.
     que la IA conserve cursivas, enlaces y notas; `repair()` arregla marcas perdidas.
   - `project.py`: la carpeta de un proyecto (`proyecto.json`, `capitulos/NNN.json`, `referencias/`,
     `conocimiento/` con guía de estilo, glosario y análisis, `portada/`, `salida/`). Exporta el EPUB.
+    Los JSON se leen y se guardan siempre con `read_json`/`write_json`, que esperan si el archivo
+    está ocupado: la pantalla lee mientras las tareas guardan, y en Windows reemplazar un archivo
+    abierto da «Acceso denegado» (hasta la 0.3.2 eso podía cortar una traducción).
   - `align.py` + `retrieval.py`: emparejan las referencias párrafo a párrafo y eligen ejemplos.
   - `prompts.py` (instrucciones a la IA, en inglés; las notas para el usuario salen en el idioma de
     la interfaz), `translate.py` (traducción por bloques, modo manual, chats/modelos/planes),
