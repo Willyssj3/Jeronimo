@@ -193,10 +193,11 @@ convertir MOBI/AZW3.
 
 ## Estado y pendientes
 
-Versión publicada: **0.3.2** (20/10/2026: renombrar proyectos y quitarlos de recientes,
-sugerencias y errores con el formulario del usuario, «Apoyar el proyecto» con Cafecito y PayPal;
-la actualización real de la 0.3.1 a la 0.3.2 se probó y anduvo). La 0.3.0 fue la primera portable, con actualización
-automática, interfaz en inglés y portugués y la página final «Traducido con Jerónimo» al exportar;
+Versión publicada: **0.4.0** (22/12/2026: «Primeros pasos», revisión final del libro completo,
+dudas de la traducción juntas, GitHub Sponsors y el arreglo de «Acceso denegado»; la actualización
+real de la 0.3.2 a la 0.4.0 se probó y anduvo). La 0.3.2 trajo renombrar proyectos y quitarlos de
+recientes, sugerencias y errores con el formulario del usuario y «Apoyar el proyecto» con Cafecito
+y PayPal. La 0.3.0 fue la primera portable, con actualización automática, interfaz en inglés y portugués y la página final «Traducido con Jerónimo» al exportar;
 la 0.3.1 suma la corrección de los avisos de calidad con un clic (`qa_fix.py`): lo mecánico (signos
 ¿ ¡, espacios, guion → raya) al instante y con deshacer, los nombres con dos grafías se unifican
 eligiendo cuál queda, y lo demás lo propone la IA para aceptar o descartar (en modo manual, se
@@ -222,15 +223,14 @@ Pendiente, en este orden (lo fijó el usuario el 19/10/2026; una tarjeta de Trel
    libros exportados. Para que se vea el botón «Sponsor» del repositorio, el usuario tiene que
    tildar «Sponsorships» en Settings → General → Features.
    - **GitHub Sponsors** (https://github.com/sponsors/Willyssj3): aprobado y sumado el 01/11/2026
-     en `support.LINKS`, `FUNDING.yml` (`github: [Willyssj3]`) y el README. En la app aparece con
-     la próxima versión que se publique.
-2. **Versión 0.4.0** (en dos entregas, decisión del usuario del 01/11/2026): la 0.4.0 trae (a) ✅
+     en `support.LINKS`, `FUNDING.yml` (`github: [Willyssj3]`) y el README; en la app, desde la 0.4.0.
+2. **Versión 0.4.0** (en dos entregas, decisión del usuario del 01/11/2026): la 0.4.0, publicada el
+   22/12/2026 (notas en `docs/versiones/v0.4.0.md`), trae (a) ✅
    «Primeros pasos» al crear el proyecto (elegir la IA, referencias y preparar la guía de estilo,
-   el glosario y el análisis, también con el chat de IA que use; hecho el 01/11/2026, sin
-   publicar) y (b) ✅ revisión final del libro completo en «Control de calidad» (hecha el
-   01/11/2026, sin publicar): lista de dudas de la traducción sin IA y revisión con IA que lee
-   original y traducción (lo eligió el usuario) para encontrar incongruencias entre capítulos; la
-   **0.4.1** trae (c) el lector de audiolibros: voces
+   el glosario y el análisis, también con el chat de IA que use) y (b) ✅ revisión final
+   del libro completo en «Control de calidad» (falta probarla con un libro real): lista de dudas de la traducción sin IA y revisión con IA que lee
+   original y traducción (lo eligió el usuario) para encontrar incongruencias entre capítulos.
+   **Lo que sigue es la 0.4.1**: (c) el lector de audiolibros: voces
    neuronales gratis que funcionan en la PC (se descargan una vez, pidiendo permiso; el texto no
    sale de la PC), voces distintas por personaje (con IA; sin IA, al menos narrador y diálogos) y
    exportar a MP3.
