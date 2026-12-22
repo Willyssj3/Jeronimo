@@ -153,7 +153,8 @@ check(await page.locator(".qa-opinion").count() === 1, "la IA dio por bueno el p
 await page.locator(".qa-proposal").scrollIntoViewIfNeeded();
 await shot("5-propuestas-en-segundo-plano");
 await btn("Descartar", page.locator(".qa-proposal")).click();
-await page.waitForTimeout(800);
+// Con la PC cargada, volver a dibujar la lista puede tardar más de un segundo.
+await btn("Corregir con IA", rowOf("Glosario no respetado")).first().waitFor({ timeout: 10000 }).catch(() => {});
 check(await btn("Corregir con IA", rowOf("Glosario no respetado")).count() === 1,
   "propuesta descartada: el aviso vuelve a ofrecer «Corregir con IA»");
 

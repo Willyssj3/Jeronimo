@@ -67,6 +67,10 @@ class FakeAI(Provider):
             sheet = ("" if previous.startswith("(Empty") else previous + "\n") + f"- Parte de {len(segs)} párrafos."
             out.append(f"<sheet>\n{sheet}\n</sheet>")
             return Completion("\n".join(out), usage, self.model)
+        if "# Known characters" in user:
+            # Audiolibro: en el libro inventado siempre habla el farero.
+            out = [f'<who id="{n}">Farero</who>' for n in re.findall(r'<p id="(\d+)" speech="yes">', user)]
+            return Completion("\n".join(out + ['<character name="Farero" gender="m"/>']), usage, self.model)
         if "# Segments to fix" in user:
             # Corrector simulado de avisos de calidad: arregla «Harrowgate»; lo demás, lo da por bueno.
             out = []

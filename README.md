@@ -108,6 +108,9 @@ ofrece instalarlo.
   propone arreglos para lo que no coincide entre capítulos (nombres, tuteo o usted, datos).
 - **Buscar y reemplazar** en todo el libro, con deshacer.
 - **Lectura en voz alta** del capítulo, como en un lector, para detectar frases torpes.
+- **Audiolibros** con voces naturales en español que funcionan en tu PC, sin internet ni placa de
+  video: un solo narrador, otra voz para los diálogos o una voz por personaje, y a MP3. También
+  sirve para escuchar cualquier EPUB sin traducirlo.
 - Borrar la traducción de un capítulo y recuperarla si te arrepientes.
 
 **Convertir y exportar**
@@ -289,6 +292,12 @@ puedes hacerlo, sin ningún compromiso:
 ¡Gracias! Y si encuentras un error o tienes una idea, también es una gran ayuda.
 
 ## Licencia
+
+Las voces naturales no vienen con Jerónimo: se descargan, si las pides, desde las páginas de sus autores.
+Son de [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), de Kyutai (programa MIT, modelo
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), a partir de grabaciones de
+[VCTK](https://datashare.ed.ac.uk/handle/10283/3443) y de Alba MacKenna (CC BY 4.0), y de Common Voice y
+Kyutai (CC0). Los MP3 se crean con [LAME](https://lame.sourceforge.io/) (LGPL), a través de `lameenc`.
 
 [MIT](LICENSE). La «J» del logo está trazada con la tipografía EB Garamond, que la
 interfaz también usa (incluida en `src/traductor/app/ui/fonts/` bajo la SIL Open Font

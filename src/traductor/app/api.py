@@ -18,8 +18,8 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .. import (__version__, components, feedback, final_review, i18n, inline, knowledge, profiles, qa, qa_fix, review,
-               support, updates)
+from .. import (__version__, audiobook, components, feedback, final_review, i18n, inline, knowledge, profiles, qa, qa_fix, review,
+               support, updates, voices)
 from .. import search as finder
 from ..epub import EpubBook, EpubError
 from ..i18n import N_, tr
@@ -609,6 +609,7 @@ class Api:
             "bloques_livianos": bool((cfg.get("opciones") or {}).get("bloques_livianos")),
             "perfil_autor": cfg.get("perfil_autor", ""),
             "firma": p.signed,
+            "solo_escuchar": audiobook.listen_only(p),  # abierto para escucharlo, sin traducir
             "guia_inicial": bool(cfg.get("guia_inicial", True)),  # la tarjeta «Primeros pasos»
             "paquete": self._package_state(p),
             "proveedor": prov,
@@ -1196,6 +1197,143 @@ class Api:
         """Quita una observación ya vista."""
         self._check_idle()  # la revisión en curso también guarda observaciones
         return final_review.dismiss(self._need_project(), observation)
+
+    # -- voces naturales y audiolibro -------------------------------------------------
+
+    def listen_book(self, epub_path: str) -> dict:
+        """Abre un EPUB solo para escucharlo, sin traducirlo (si ya se abrió antes, sigue ese)."""
+        epub = Path(epub_path.strip().strip('"'))
+        if not epub.is_file():
+            raise FileNotFoundError(tr("No encuentro el archivo «{epub}».", epub=epub))
+        with EpubBook(epub) as book:
+            stem, lang = slugify(book.title), book.language or "en"
+        k = 1
+        while True:
+            root = default_projects_dir() / (f"{stem}-escuchar" + (f"-{k}" if k > 1 else ""))
+            if not root.exists():
+                project = Project.create(root, epub, target_lang=lang)
+                project.config["solo_escuchar"] = True
+                default_provider = self._settings().get("proveedor")
+                if default_provider:
+                    project.config["proveedor"] = dict(default_provider)
+                project.save_config()
+                break
+            if (root / "proyecto.json").is_file():
+                project = Project(root)
+                if audiobook.listen_only(project) and project.book_path.is_file() \
+                        and project.book_path.read_bytes() == epub.read_bytes():
+                    break
+            k += 1
+        self._open(project)
+        return self.project_summary()
+
+    def voices_status(self) -> dict:
+        """Si hay voces naturales para el idioma del libro abierto y si ya están descargadas."""
+        return voices.status(audiobook.spoken_lang(self._need_project()))
+
+    def voices_install(self) -> dict:
+        """Descarga las voces naturales (la persona ya vio cuánto pesan y aceptó)."""
+        lang = audiobook.spoken_lang(self._need_project())
+
+        def run(task: TaskRunner):
+            voices.install(lang, should_stop=task.cancelled,
+                           progress=lambda part, done, total: task.progress(part, tr("{done} de {total} MB", done=done, total=total)))
+            return {"mensaje": tr("Las voces naturales ya están listas.")}
+
+        self._tasks.start(N_("Descargar voces naturales"), run, "voces")
+        return self.task_status()
+
+    def voices_remove(self) -> dict:
+        self._check_idle()
+        voices.remove()
+        return self.voices_status()
+
+    def _speak(self, text: str, voice: str) -> str:
+        import base64
+
+        pcm = audiobook.trim(voices.engine.say(text, voice, audiobook.spoken_lang(self._need_project())))
+        return "data:audio/wav;base64," + base64.b64encode(voices.wav(pcm)).decode("ascii")
+
+    def voice_sample(self, voice: str) -> str:
+        """Una frase de muestra (inventada) con una voz."""
+        return self._speak("La lluvia golpeaba los cristales. ¿Quién llamaría a esas horas? Bajó despacio, y abrió la puerta.", voice)
+
+    def reader_script(self, index: int) -> list[dict]:
+        """Qué voz lee cada párrafo de un capítulo."""
+        p = self._need_project()
+        return audiobook.script(p, p.load_chapter(index))
+
+    def reader_audio(self, text: str, voice: str) -> str:
+        """El audio de un trozo, para escucharlo en la lectura."""
+        if len(text or "") > 2 * voices.MAX_CHARS:
+            raise ValueError(tr("Ese texto es demasiado largo para leerlo de una vez."))
+        return self._speak(text, voice)
+
+    def audiobook_status(self) -> dict:
+        return dict(audiobook.status(self._need_project()), instaladas=self.voices_status())
+
+    def audiobook_settings(self, values: dict) -> dict:
+        self._check_idle()
+        audiobook.save_settings(self._need_project(), values or {})
+        return self.audiobook_status()
+
+    def audiobook_set_speaker(self, index: int, n: int, name: str) -> list[dict]:
+        """Corrige quién habla en un párrafo. Devuelve el guion del capítulo."""
+        self._check_idle()
+        audiobook.set_speaker(self._need_project(), index, n, name)
+        return self.reader_script(index)
+
+    def audiobook_speakers(self) -> dict:
+        """La IA conectada dice quién habla en cada diálogo, en segundo plano."""
+        p = self._need_project()
+        provider = self._provider()
+        finder_ = audiobook.SpeakerFinder(p, provider)
+        if not finder_.pending_chunks(finder_.budget()):
+            raise ValueError(tr("Ya está dicho quién habla en todos los diálogos."))
+
+        def run(task: TaskRunner):
+            task.log(tr("Buscando quién habla con {model}…", model=provider.model))
+            finder_.translator.log = task.log
+            result = finder_.run(should_stop=task.cancelled,
+                                 progress=lambda k, total: task.progress(k / total, tr("Parte {k} de {total}", k=k + 1, total=total)))
+            message = tr("Listo: ya hay una voz para cada personaje.") if result["completa"] else \
+                tr("Quedó a medias: puedes seguir cuando quieras.")
+            return dict(result, mensaje=message)
+
+        self._tasks.start(N_("Buscar quién habla"), run, "personajes")
+        return self.task_status()
+
+    def audiobook_manual_prompt(self) -> dict | None:
+        self._check_idle()
+        return audiobook.SpeakerFinder(self._need_project()).manual_prompt()
+
+    def audiobook_manual_import(self, text: str) -> dict:
+        self._check_idle()
+        return audiobook.SpeakerFinder(self._need_project()).manual_import(text)
+
+    def audiobook_export(self, indices: list[int] | None = None) -> dict:
+        """Crea los MP3 que faltan, en segundo plano. Se puede detener y seguir otro día."""
+        p = self._need_project()
+        if not self.voices_status()["instaladas"]:
+            raise ValueError(tr("Primero descarga las voces naturales."))
+
+        def progress(task: TaskRunner, part: float, title: str, left: int | None) -> None:
+            remaining = ""
+            if left is not None:
+                hours, minutes = divmod(max(1, round(left / 60)), 60)
+                remaining = " · " + (tr("tiempo restante: {h} h {m} min", h=hours, m=minutes) if hours else tr("tiempo restante: {m} min", m=minutes))
+            task.progress(part, title + remaining)
+
+        def run(task: TaskRunner):
+            with voices.keep_awake():
+                result = audiobook.export(p, indices, should_stop=task.cancelled, log=task.log,
+                                          progress=lambda *a: progress(task, *a))
+            message = tr("El audiolibro está listo.") if result["completo"] else \
+                tr("Audiolibro detenido: la próxima vez sigue donde quedó.")
+            return dict(result, mensaje=message)
+
+        self._tasks.start(N_("Crear audiolibro"), run, "audiolibro")
+        return self.task_status()
 
     # -- buscar y reemplazar -------------------------------------------------------
 

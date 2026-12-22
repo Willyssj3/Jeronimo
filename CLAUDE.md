@@ -68,6 +68,8 @@ convertir MOBI/AZW3.
   (todas en español, buscan los botones por su texto). `ui_qa_fix_test` (corregir los avisos con
   un clic, deshacer, unificar nombres, propuestas de la IA conectada y en modo manual),
   `ui_proyectos_test` (renombrar proyectos, quitar de recientes y deshacer),
+  `ui_audiolibro_test` (descargar y elegir voces, personajes, lector, MP3 y escuchar un libro sin
+  traducirlo; las voces y la descarga son simuladas: `fake_voices` en `servidor_prueba.py`),
   `ui_primeros_pasos_test` (la tarjeta «Primeros pasos» de un proyecto nuevo, en modo manual y con
   IA conectada) y `ui_revision_final_test` (revisión final del libro: propuestas, dudas,
   observaciones, empezar de nuevo y modo manual) sirven en los tres idiomas:
@@ -115,6 +117,14 @@ convertir MOBI/AZW3.
     `conocimiento/revision_final.json`), `search.py` (buscar y reemplazar),
     `profiles.py` (perfiles de autor), `cover.py` (portada traducida), `export_docs.py` (Word y PDF),
     `convert.py` + `pdf2epub.py` + `ocr.py` (convertir PDF, Word, TXT, FB2, MOBI a EPUB, con OCR),
+    `voices.py` (voces naturales: Pocket TTS, de Kyutai, solo español por ahora; se descarga con permiso
+    desde GitHub y Hugging Face a `%LOCALAPPDATA%\TraductorDeLibros\voces`, con tamaño y SHA-256
+    fijados en `PACKS`, y corre como servidor local que se apaga solo a los 5 minutos y se cierra con
+    la app; repite la frase si el audio es demasiado corto para su texto; para sumar un idioma: sus
+    archivos en `PACKS` y sus voces en `VOICES`), `audiobook.py` (separa narración y diálogo por la
+    puntuación, quién habla con IA o en modo manual, una voz por personaje y un MP3 por capítulo en
+    `salida/<libro> - audiolibro`, que se retoma por párrafo y solo rehace lo que cambió; las voces y
+    los personajes quedan en `conocimiento/voces.json` y `voces_quien.json`),
     `updates.py` (versión nueva: aviso, descarga del ZIP, reemplazo de la carpeta con un ayudante
     de PowerShell y vuelta atrás), `components.py` (lo que puede faltar: WebView2, Calibre con
     winget, páginas de Configuración de Windows, accesos directos), `support.py` (enlaces de
@@ -138,6 +148,8 @@ convertir MOBI/AZW3.
   vez, y antes la consulta de versión nueva guardaba una copia vieja y borraba recientes.
 - El proyecto tiene `nombre` (el que se ve y se puede cambiar; da nombre a los archivos exportados)
   y `titulo` (el título original del libro, que va en las instrucciones a la IA y no cambia).
+- Un proyecto con `solo_escuchar: true` se abrió desde «Escuchar un libro»: se lee el original y la
+  interfaz muestra solo «Audiolibro», el lector e «Inteligencia artificial» (`LISTEN_VIEWS`).
 - «Primeros pasos» (`firstStepsCard` en `app.js`): tarjeta del resumen mientras el libro no está
   preparado (elegir la IA, referencias y preparar con IA; en modo manual muestra ahí mismo los
   pasos para copiar y pegar en el chat). Se va sola al terminar; «Ocultar» guarda
@@ -230,10 +242,12 @@ Pendiente, en este orden (lo fijó el usuario el 19/10/2026; una tarjeta de Trel
    el glosario y el análisis, también con el chat de IA que use) y (b) ✅ revisión final
    del libro completo en «Control de calidad» (falta probarla con un libro real): lista de dudas de la traducción sin IA y revisión con IA que lee
    original y traducción (lo eligió el usuario) para encontrar incongruencias entre capítulos.
-   **Lo que sigue es la 0.4.1**: (c) el lector de audiolibros: voces
-   neuronales gratis que funcionan en la PC (se descargan una vez, pidiendo permiso; el texto no
-   sale de la PC), voces distintas por personaje (con IA; sin IA, al menos narrador y diálogos) y
-   exportar a MP3.
+   **La 0.4.1 está hecha y sin publicar** (22/12/2026, el usuario eligió
+   Pocket TTS y las voces, y por ahora solo español): (c) audiolibros con voces naturales que
+   funcionan en la PC sin placa de video, otra voz para los diálogos o una por personaje, MP3 por
+   capítulo y escuchar cualquier EPUB sin traducirlo. Para publicarla faltan el número, las notas y
+   las capturas. En Ideas de Trello queda una opción de «calidad alta» para placas de video
+   (VoxCPM2 o Audio8): suenan bien, pero son bastante más lentas.
 3. **Versión 0.5.0**: (a) **IA gratis en la PC**: un modelo abierto ya entrenado (no se entrena uno
    desde cero), que se descarga con un clic y permiso, corre dentro de la app sin instalar nada
    aparte y se elige según la memoria y la placa de video (la PC del usuario tiene desde diciembre

@@ -245,6 +245,10 @@ await page.waitForSelector("#modal-backdrop:not([hidden])");
 await shot("24-modal-glosario");
 await page.click("#modal-ok");
 
+step("audiolibro");
+await nav("audiolibro");
+await shot("24b-audiolibro", { full: true });
+
 step("exportar");
 await nav("exportar");
 await page.waitForSelector(".meta-grid");

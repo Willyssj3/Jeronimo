@@ -121,6 +121,7 @@ const ICONS = {
   carpeta: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/>',
   pdf: '<path d="M6.5 3.5h7.5l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14 3.5V8h4.5"/><path d="M8.5 12.5h7M8.5 16h5"/>',
   pluma: '<path d="M20 3.8C13.2 4.2 8.6 8.9 7.6 16.4c6.8-.9 11.4-5.4 12.4-12.6z"/><path d="M4 20l9-9"/><path d="M10.4 13.6h4.2"/>',
+  auriculares: '<path d="M4.5 14v-1.5a7.5 7.5 0 0 1 15 0V14"/><rect x="3.5" y="13.5" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="13.5" width="4" height="6.5" rx="1.6"/>',
   papelera: '<path d="M4.5 7h15"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.6A1.5 1.5 0 0 0 8.9 21h6.2a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/><path d="M10.3 11v6M13.7 11v6"/>',
 };
 const svgIcon = (name) => h("span", { class: "btn-icon", html: `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>` });
@@ -308,7 +309,8 @@ async function pollTask() {
         if (task.error) toast(task.error, true);
         else toast((task.resultado && task.resultado.mensaje) || t("{nombre}: terminada.", { nombre: task.nombre }));
         await refreshSummary();
-        render();
+        // Si está escuchando, no se le corta la lectura: esa pantalla no depende de la tarea.
+        if (!(state.view === "lectura" && speech.active && task.clave !== "voces")) render();
       }
       break;
     }
@@ -436,8 +438,12 @@ function setChrome() {
     $("#side-pct").textContent = t("{n} %", { n: pct(prog.hechos, prog.total) });
     $("#side-bar").style.width = `${pct(prog.hechos, prog.total)}%`;
   }
+  const listen = open && state.summary.solo_escuchar;
+  $("#side-foot").classList.toggle("only-feedback", !!listen);
+  const active = listen ? (state.view === "ia" ? "ia" : "audiolibro") : ["revision", "lectura"].includes(state.view) ? "capitulos" : state.view;
   for (const a of document.querySelectorAll("#sidebar a")) {
-    a.classList.toggle("active", a.dataset.view === state.view || (["revision", "lectura"].includes(state.view) && a.dataset.view === "capitulos"));
+    a.hidden = !!listen && !LISTEN_VIEWS.includes(a.dataset.view);
+    a.classList.toggle("active", a.dataset.view === active);
   }
 }
 
@@ -464,7 +470,10 @@ $("#btn-close-project").onclick = async () => {
   }
 };
 
+const LISTEN_VIEWS = ["audiolibro", "lectura", "ia"];
+
 async function render() {
+  state.renderId = (state.renderId || 0) + 1; // las pantallas que esperan datos lo miran para no dibujarse dos veces
   stopSpeech();
   setChrome();
   const v = view();
@@ -473,7 +482,9 @@ async function render() {
   if (!state.summary) return renderHome(v);
   const views = { resumen: renderSummary, referencias: renderReferences, ia: renderAI, conocimiento: renderKnowledge,
     capitulos: renderChapters, revision: renderReview, lectura: renderReader, calidad: renderQuality, buscar: renderSearch,
-    exportar: renderExport };
+    audiolibro: renderAudiobook, exportar: renderExport };
+  // Un libro abierto solo para escucharlo no tiene pantallas de traducción.
+  if (state.summary.solo_escuchar && !LISTEN_VIEWS.includes(state.view)) return renderAudiobook(v);
   return (views[state.view] || renderSummary)(v);
 }
 
@@ -551,6 +562,7 @@ function renderHome(v) {
         h("h3", {}, t("Recientes")),
         recentList(info))),
     pdfCard(),
+    listenCard(),
     h("div", { class: "home-foot" }, h("div", { class: "ornament" }, h("span")),
       h("p", { class: "muted small" }, t("Jerónimo {version} · modo {modo} · Usa solo libros que tengas derecho a traducir.", { version: info.version, modo: t(info.modo) })),
       footLinks()));
@@ -738,7 +750,7 @@ async function ensureCalibre() {
 async function opened(summary) {
   state.summary = summary;
   state.info = await rpc("app_info");
-  go("resumen");
+  go(summary.solo_escuchar ? "audiolibro" : "resumen");
   render();
 }
 
@@ -1398,7 +1410,7 @@ function renderChapters(v) {
 
 /* ---------------------------------------------------------------- lectura y voz */
 
-const speech = { active: false, paused: false, queue: [], token: 0 };
+const speech = { active: false, paused: false, queue: [], token: 0, audio: null };
 const prefs = (() => { try { return JSON.parse(localStorage.getItem("jeronimo-lectura") || "{}"); } catch (e) { return {}; } })();
 const savePrefs = () => { try { localStorage.setItem("jeronimo-lectura", JSON.stringify(prefs)); } catch (e) { /* sin almacenamiento */ } };
 
@@ -1406,6 +1418,8 @@ function stopSpeech() {
   speech.token += 1;
   speech.active = speech.paused = false;
   if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (speech.audio) speech.audio.pause();
+  speech.audio = null;
   document.querySelectorAll(".reader-p.speaking").forEach((p) => p.classList.remove("speaking"));
 }
 
@@ -1422,9 +1436,18 @@ function speechChunks(text) {
 
 async function renderReader(v) {
   const index = state.chapter;
+  const drawing = state.renderId;
   const data = await guard(() => rpc("chapter", index));
   if (!data) return;
-  const lang = state.summary.idioma_destino;
+  const listen = state.summary.solo_escuchar;
+  const book = await guard(() => rpc("audiobook_status"));
+  if (!book) return;
+  const natural = book.instaladas;
+  let script = natural.instaladas ? await guard(() => rpc("reader_script", index)) : null;
+  if (script === undefined || drawing !== state.renderId) return;
+  // Un libro que solo se escucha se lee en su idioma: el original hace de traducción.
+  if (listen) data.segmentos.forEach((s) => { s.tgt = s.src; });
+  const lang = listen ? state.summary.idioma_origen : state.summary.idioma_destino;
   const list = state.summary.capitulos.filter((c) => c.total > 0 && c.status !== "omitido");
   const pos = list.findIndex((c) => c.index === index);
   const prev = pos > 0 ? list[pos - 1] : null;
@@ -1444,49 +1467,113 @@ async function renderReader(v) {
     // Lo que se lee en voz alta: sin las llamadas a notas ni otros elementos fijos.
     const spoken = el.cloneNode(true);
     spoken.querySelectorAll(".mk.x").forEach((x) => x.remove());
-    paras.push({ el, text: s.tgt ? spoken.textContent.replace(/\s+/g, " ").trim() : "", translated: !!s.tgt });
+    paras.push({ el, n: s.n, text: s.tgt ? spoken.textContent.replace(/\s+/g, " ").trim() : "", translated: !!s.tgt });
   }
   const done = paras.filter((p) => p.translated).length;
 
   // Voz.
   const synth = window.speechSynthesis;
-  const voiceSel = h("select", { style: "width:auto;max-width:280px", onchange: () => { prefs.voice = voiceSel.value; savePrefs(); } });
-  const rateSel = h("select", { style: "width:auto", onchange: () => { prefs.rate = Number(rateSel.value); savePrefs(); } },
+  const voiceSel = h("select", { style: "width:auto;max-width:280px", onchange: () => {
+    prefs.voice = voiceSel.value;
+    prefs.natural = voiceSel.value === NATURAL;
+    savePrefs();
+    stopSpeech();
+    setButtons();
+  } });
+  const isNatural = () => !!script && voiceSel.value === NATURAL;
+  const rateSel = h("select", { style: "width:auto", onchange: () => {
+    prefs.rate = Number(rateSel.value);
+    savePrefs();
+    if (speech.audio) speech.audio.playbackRate = prefs.rate;
+  } },
     [[0.8, t("Lenta")], [0.9, t("Pausada")], [1, t("Normal")], [1.15, t("Ágil")], [1.3, t("Rápida")]].map(([r, label]) =>
       h("option", { value: r, selected: (prefs.rate || 1) === r }, label)));
   const voiceNote = h("span", { class: "muted small" });
   const voiceSettings = h("button", { class: "small ghost", hidden: true, onclick: () => guard(() => rpc("open_windows_settings", "voz")) },
     t("Abrir la configuración de voz"));
   const fillVoices = () => {
-    if (!synth) return;
-    const all = synth.getVoices();
+    const all = synth ? synth.getVoices() : [];
     const base = lang.split("-")[0].toLowerCase();
     const mine = all.filter((x) => x.lang.toLowerCase().startsWith(base));
     voiceSel.textContent = "";
-    mine.forEach((x) => voiceSel.appendChild(h("option", { value: x.name, selected: x.name === prefs.voice },
+    if (script) voiceSel.appendChild(h("option", { value: NATURAL, selected: prefs.natural !== false }, t("Voces naturales")));
+    mine.forEach((x) => voiceSel.appendChild(h("option", { value: x.name, selected: x.name === prefs.voice && (!script || prefs.natural === false) },
       x.name.replace(/^Microsoft /, "").replace(/ Online \(Natural\)/, " (natural)"))));
-    voiceSel.hidden = !mine.length;
-    voiceNote.textContent = mine.length ? "" : (all.length
+    voiceSel.hidden = !voiceSel.options.length;
+    voiceNote.textContent = mine.length || script || !synth ? "" : (all.length
       ? t("Windows no tiene voces instaladas para «{lang}». Añádelas en Configuración → Hora e idioma → Voz.", { lang })
       : t("Cargando voces…"));
-    voiceSettings.hidden = !(state.info.portable && all.length && !mine.length);
+    voiceSettings.hidden = !(state.info.portable && all.length && !mine.length && !script);
   };
-  if (synth) {
-    fillVoices();
-    synth.onvoiceschanged = fillVoices;
-  }
+  fillVoices();
+  if (synth) synth.onvoiceschanged = () => { if (!speech.active) { fillVoices(); setButtons(); } };
 
-  const playBtn = h("button", { class: "gold", disabled: !synth || !done }, t("▶ Escuchar"));
+  const playBtn = h("button", { class: "gold", disabled: true }, t("▶ Escuchar"));
   const pauseBtn = h("button", { class: "ghost", disabled: true }, t("Pausa"));
   const stopBtn = h("button", { class: "ghost", disabled: true }, t("Detener"));
   const setButtons = () => {
     playBtn.textContent = speech.active && speech.paused ? t("▶ Seguir") : t("▶ Escuchar");
-    playBtn.disabled = !synth || !done || (speech.active && !speech.paused);
+    playBtn.disabled = !(synth || isNatural()) || !done || (speech.active && !speech.paused);
     pauseBtn.disabled = !speech.active || speech.paused;
     stopBtn.disabled = !speech.active;
   };
 
+  /* Voces naturales: cada trozo se genera en el equipo mientras suena el anterior. */
+  const cache = new Map();
+  const clip = (part) => {
+    const key = `${part.voz}|${part.texto}`;
+    if (!cache.has(key)) {
+      cache.set(key, rpc("reader_audio", part.texto, part.voz));
+      cache.get(key).catch(() => cache.delete(key));
+      if (cache.size > 24) cache.delete(cache.keys().next().value);
+    }
+    return cache.get(key);
+  };
+  const playClip = (src) => new Promise((resolve, reject) => {
+    const audio = new Audio(src);
+    audio.preservesPitch = true;
+    audio.playbackRate = Number(rateSel.value) || 1;
+    audio.onended = resolve;
+    audio.onerror = () => reject(new Error(t("No se pudo reproducir el audio.")));
+    speech.audio = audio;
+    // Una pausa justo al empezar cancela el «play» (AbortError): no es un error, sigue al reanudar.
+    if (!speech.paused) audio.play().catch((e) => { if (e.name !== "AbortError") reject(e); });
+  });
+  const speakNatural = async (start) => {
+    stopSpeech();
+    const token = speech.token;
+    speech.active = true;
+    setButtons();
+    const queue = script.filter((x) => paras.findIndex((p) => p.n === x.n) >= start)
+      .flatMap((x) => x.partes.map((part, i) => ({ part, n: x.n, last: i === x.partes.length - 1, heading: x.titulo })));
+    try {
+      for (let k = 0; k < queue.length; k += 1) {
+        const item = queue[k];
+        const p = paras.find((x) => x.n === item.n);
+        if (!p.el.classList.contains("speaking")) {
+          document.querySelectorAll(".reader-p.speaking").forEach((x) => x.classList.remove("speaking"));
+          p.el.classList.add("speaking");
+          p.el.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+        const current = clip(item.part);
+        for (const ahead of queue.slice(k + 1, k + 4)) clip(ahead.part).catch(() => {});
+        const src = await current;
+        if (token !== speech.token) return;
+        await playClip(src);
+        if (token !== speech.token) return;
+        await new Promise((r) => setTimeout(r, item.last ? (item.heading ? 800 : 350) : 120));
+        if (token !== speech.token) return;
+      }
+    } catch (e) {
+      if (token !== speech.token) return;
+      toast(e.message, true);
+    }
+    stopSpeech();
+    setButtons();
+  };
+
   const speakFrom = (start) => {
+    if (isNatural()) return speakNatural(start);
     stopSpeech();
     const token = speech.token;
     speech.active = true;
@@ -1522,17 +1609,43 @@ async function renderReader(v) {
 
   playBtn.onclick = () => {
     if (speech.active && speech.paused) {
-      synth.resume();
       speech.paused = false;
+      if (!isNatural()) synth.resume();
+      else if (speech.audio && !speech.audio.ended) speech.audio.play().catch(() => {});
       setButtons();
       return;
     }
     const current = paras.findIndex((p) => p.el.classList.contains("speaking"));
     speakFrom(current >= 0 ? current : 0);
   };
-  pauseBtn.onclick = () => { synth.pause(); speech.paused = true; setButtons(); };
+  pauseBtn.onclick = () => {
+    speech.paused = true;
+    if (!isNatural()) synth.pause();
+    else if (speech.audio) speech.audio.pause();
+    setButtons();
+  };
   stopBtn.onclick = () => { stopSpeech(); setButtons(); };
-  paras.forEach((p, k) => p.el.addEventListener("click", () => { if (synth && p.text) speakFrom(k); }));
+  paras.forEach((p, k) => p.el.addEventListener("click", () => { if ((synth || isNatural()) && p.text) speakFrom(k); }));
+
+  /* Con una voz por personaje, cada diálogo muestra quién habla, y se corrige con un clic. */
+  const drawWho = () => {
+    page.querySelectorAll(".who").forEach((x) => x.remove());
+    if (!script || book.voces.modo !== "personajes") return;
+    for (const line of script.filter((x) => x.dialogo)) {
+      const p = paras.find((x) => x.n === line.n);
+      p.el.before(h("button", { class: "who" + (line.quien ? "" : " unknown"), title: t("Cambiar quién habla"), onclick: async () => {
+        const name = await askSpeaker(line.quien, book.voces.personajes);
+        if (name === null) return;
+        const updated = await guard(() => rpc("audiobook_set_speaker", index, line.n, name));
+        if (!updated) return;
+        stopSpeech();
+        setButtons();
+        script = updated;
+        drawWho();
+      } }, line.quien || t("¿Quién habla?")));
+    }
+  };
+  drawWho();
 
   const resize = (delta) => {
     prefs.size = Math.min(1.8, Math.max(0.95, Math.round(((prefs.size || 1.25) + delta) * 100) / 100));
@@ -1543,23 +1656,215 @@ async function renderReader(v) {
   put(v,
     h("div", { class: "review-head reader-head" },
       h("div", { class: "row" },
-        h("button", { class: "small ghost", onclick: () => go("revision", index) }, t("‹ Revisión")),
+        listen ? h("button", { class: "small ghost", onclick: () => go("audiolibro") }, t("‹ Audiolibro"))
+          : h("button", { class: "small ghost", onclick: () => go("revision", index) }, t("‹ Revisión")),
         h("div", { style: "flex:1;min-width:0" }, h("div", { class: "eyebrow", style: "margin:0 0 2px" }, t("Lectura")),
           h("h1", { style: "margin:0" }, docTitle(data.titulo))),
-        h("span", { class: "muted small" }, t("{done} de {total} párrafos traducidos", { done, total: data.total })),
+        listen ? null : h("span", { class: "muted small" }, t("{done} de {total} párrafos traducidos", { done, total: data.total })),
         h("button", { class: "small ghost", title: t("Letra más pequeña"), onclick: () => resize(-0.1) }, "A−"),
         h("button", { class: "small ghost", title: t("Letra más grande"), onclick: () => resize(0.1) }, "A+")),
       h("div", { class: "row voice-bar" },
         playBtn, pauseBtn, stopBtn,
         h("span", { class: "muted small" }, t("Voz")), voiceSel, voiceNote, voiceSettings,
+        natural.disponible ? h("button", { class: "link inline small", onclick: () => go("audiolibro") },
+          natural.instaladas ? t("Elegir voces") : t("Probar las voces naturales")) : null,
         h("span", { class: "muted small" }, t("Velocidad")), rateSel,
-        synth ? null : h("span", { class: "muted small" }, t("La lectura en voz alta no está disponible en este navegador.")))),
-    h("p", { class: "muted small reader-tip" }, t("Consejo: escuchar la traducción ayuda a detectar frases torpes, repeticiones y errores que leyendo se escapan. Haz clic en un párrafo para escuchar desde ahí.")),
+        synth || script ? null : h("span", { class: "muted small" }, t("La lectura en voz alta no está disponible en este navegador.")))),
+    listen ? null : h("p", { class: "muted small reader-tip" }, t("Consejo: escuchar la traducción ayuda a detectar frases torpes, repeticiones y errores que leyendo se escapan. Haz clic en un párrafo para escuchar desde ahí.")),
     page,
     h("div", { class: "row", style: "justify-content:space-between;max-width:760px;margin:22px auto 0" },
       prev ? h("button", { class: "ghost", onclick: () => go("lectura", prev.index) }, "‹ " + (docTitle(prev.title) || t("Anterior"))) : h("span"),
       next ? h("button", { class: "ghost", onclick: () => go("lectura", next.index) }, (docTitle(next.title) || t("Siguiente")) + " ›") : h("span")));
   setButtons();
+}
+
+/* ---------------------------------------------------------------- audiolibro */
+
+const NATURAL = "natural"; // la opción «Voces naturales» del lector
+
+/* En el inicio: escuchar un EPUB cualquiera, sin traducirlo. */
+function listenCard() {
+  return h("div", { class: "card stack listen-card" },
+    cardHead("auriculares", t("Escuchar un libro")),
+    h("p", { class: "muted small", style: "margin:0" }, t("¿Ya lo tienes en tu idioma? Ábrelo solo para escucharlo o convertirlo en audiolibro, sin traducirlo.")),
+    pathField("listen-epub", t("C:\\Libros\\mi-libro.epub")),
+    h("div", { class: "row end" }, h("button", { onclick: async () => {
+      const epub = $("#listen-epub").value.trim();
+      if (!epub) return toast(t("Elige el EPUB que quieres escuchar."), true);
+      const s = await guard(() => rpc("listen_book", epub));
+      if (s) await opened(s);
+    } }, t("Escuchar"))));
+}
+
+/* Quién habla en un párrafo: uno de los personajes o un nombre nuevo. null = no cambiar nada. */
+async function askSpeaker(current, people) {
+  const input = h("input", { type: "text", value: current || "", list: "speaker-names", placeholder: t("Nombre del personaje"), maxlength: 60 });
+  setTimeout(() => input.select(), 30);
+  const ok = await modal(h("div", { class: "stack" },
+    h("h3", { style: "margin-top:0" }, t("¿Quién habla aquí?")),
+    input, h("datalist", { id: "speaker-names" }, people.map((p) => h("option", { value: p.nombre }))),
+    h("p", { class: "muted small" }, t("Si lo dejas vacío, se usa la voz de los diálogos."))), { ok: t("Guardar") });
+  return ok ? input.value.trim() : null;
+}
+
+const duration = (seconds) => {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return minutes < 60 ? t("{m} min", { m: minutes }) : t("{h} h {m} min", { h: Math.floor(minutes / 60), m: minutes % 60 });
+};
+
+async function renderAudiobook(v) {
+  const drawing = state.renderId;
+  let s = await guard(() => rpc("audiobook_status"));
+  if (!s || drawing !== state.renderId) return;
+  const busy = !!(state.task && state.task.activa);
+  const manual = state.summary.proveedor.tipo === "manual";
+  const listen = state.summary.solo_escuchar;
+  const box = h("div", { class: "stack audiobook" });
+  const sample = { audio: null };
+  let manualOpen = false;
+
+  const save = async (values) => {
+    const r = await guard(() => rpc("audiobook_settings", values));
+    if (r) s = r;
+    draw();
+  };
+  const hear = async (btn, voice) => {
+    if (sample.audio) sample.audio.pause();
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = t("Preparando…");
+    const src = await guard(() => rpc("voice_sample", voice));
+    btn.disabled = false;
+    btn.textContent = label;
+    if (!src || !btn.isConnected) return;
+    sample.audio = speech.audio = new Audio(src); // al cambiar de pantalla, stopSpeech la calla
+    sample.audio.play().catch((e) => toast(e.message, true));
+  };
+  const voiceSelect = (value, onpick, empty) => {
+    const sel = h("select", { disabled: busy, onchange: () => onpick(sel.value) },
+      empty ? h("option", { value: "", selected: !value }, empty) : null,
+      [["f", t("Mujeres")], ["m", t("Hombres")]].map(([g, label]) => h("optgroup", { label },
+        s.instaladas.voces.filter((x) => x.genero === g).map((x) => h("option", { value: x.id, selected: x.id === value }, x.nombre)))));
+    return h("div", { class: "row voice-pick" }, sel,
+      h("button", { class: "small ghost", onclick: (e) => hear(e.currentTarget, sel.value || s.voces.dialogos) }, t("Probar")));
+  };
+
+  const install = () => h("div", { class: "card stack" },
+    cardHead("auriculares", t("Voces naturales")),
+    h("p", { style: "margin:0" }, t("Suenan mucho mejor que las de Windows y funcionan en tu PC, sin internet y sin placa de video. El texto del libro nunca sale de tu equipo.")),
+    h("p", { class: "muted small", style: "margin:0" }, t("Se descargan una sola vez: {mb} MB, desde GitHub y Hugging Face. Las creó Kyutai y son gratuitas.", { mb: fmt(s.instaladas.descarga_mb) })),
+    h("div", { class: "row end" }, h("button", { class: "gold", disabled: busy, onclick: () => startTask(() => rpc("voices_install")) }, t("Descargar las voces"))));
+
+  const unavailable = () => h("div", { class: "card stack" },
+    cardHead("auriculares", t("Voces naturales")),
+    h("p", { style: "margin:0" }, t("Por ahora las voces naturales son solo para libros en español. Este se puede escuchar igual con las voces de Windows.")));
+
+  const voicesCard = () => {
+    const modes = [["una", t("Una sola voz"), t("El narrador lee todo.")],
+      ["dialogos", t("Narrador y diálogos"), t("Los diálogos tienen otra voz. No hace falta IA.")],
+      ["personajes", t("Una voz por personaje"), t("La IA dice quién habla y tú eliges las voces.")]];
+    return h("div", { class: "card stack" },
+      cardHead("auriculares", t("Voces")),
+      h("div", { class: "provider-list voice-modes" }, modes.map(([id, name, detail]) => h("label", { class: id === s.voces.modo ? "selected" : "" },
+        h("input", { type: "radio", name: "voice-mode", value: id, checked: id === s.voces.modo, disabled: busy, onchange: () => save({ modo: id }) }),
+        h("span", {}, h("strong", {}, name), h("span", { class: "muted small", style: "display:block" }, detail))))),
+      h("div", { class: "row voice-row" },
+        h("div", { class: "field", style: "flex:1" }, h("label", {}, t("Narrador")), voiceSelect(s.voces.narrador, (x) => save({ narrador: x }))),
+        s.voces.modo === "una" ? null : h("div", { class: "field", style: "flex:1" },
+          h("label", {}, s.voces.modo === "personajes" ? t("Diálogos sin personaje") : t("Diálogos")),
+          voiceSelect(s.voces.dialogos, (x) => save({ dialogos: x })))),
+      h("p", { class: "muted small", style: "margin:0" }, `${t("Voces")}: ${s.instaladas.credito}. `,
+        h("button", { class: "link inline small", disabled: busy, onclick: async () => {
+          if (!(await modal(t("¿Borrar las voces descargadas? Los MP3 ya creados se conservan, y puedes volver a descargarlas cuando quieras."), { ok: t("Borrar"), okClass: "danger" }))) return;
+          if (await guard(() => rpc("voices_remove"))) render();
+        } }, t("Borrar las voces descargadas"))));
+  };
+
+  const info = h("p", { class: "muted small", style: "margin:0" });
+  const answer = h("textarea", { placeholder: t("Pega aquí la respuesta completa del chat.") });
+  const copyWho = async () => {
+    const p = await guard(() => rpc("audiobook_manual_prompt"));
+    if (p === undefined) return;
+    if (p === null) {
+      manualOpen = false;
+      toast(t("Ya está dicho quién habla en todos los diálogos."));
+      return draw();
+    }
+    info.textContent = t("Instrucciones copiadas: {parrafos} ({caracteres} caracteres).", { parrafos: plural(p.parrafos, t("diálogo"), t("diálogos")), caracteres: fmt(p.caracteres) }) +
+      (p.partes > 1 ? " " + t("Después quedan {resto}.", { resto: plural(p.partes - 1, t("parte"), t("partes")) }) : "");
+    await copyInstructions(p.texto);
+  };
+  const importWho = async () => {
+    if (!answer.value.trim()) return toast(t("Pega primero la respuesta del chat."), true);
+    const r = await guard(() => rpc("audiobook_manual_import", answer.value));
+    if (!r) return;
+    answer.value = "";
+    info.textContent = "";
+    toast(t("Importado: {parrafos}.", { parrafos: plural(r.parrafos, t("diálogo"), t("diálogos")) }));
+    s = (await guard(() => rpc("audiobook_status"))) || s;
+    if (!s.sin_asignar) manualOpen = false;
+    draw();
+    if (s.sin_asignar) await copyWho();
+  };
+  const peopleCard = () => {
+    const people = s.voces.personajes.filter((p) => p.lineas); // los que ya no dicen nada no molestan
+    const pending = s.sin_asignar;
+    return h("div", { class: "card stack" },
+      cardHead("pluma", t("Personajes")),
+      !s.dialogos ? h("p", { class: "muted", style: "margin:0" }, t("Todavía no hay diálogos para repartir.")) : null,
+      pending ? h("div", { class: "row" },
+        h("p", { style: "margin:0;flex:1" }, t("Falta saber quién habla en {dialogos}.", { dialogos: plural(pending, t("diálogo"), t("diálogos")) })),
+        h("button", { class: "gold", disabled: busy, onclick: () => {
+          if (!manual) return startTask(() => rpc("audiobook_speakers"));
+          manualOpen = true;
+          draw();
+          return copyWho();
+        } }, manual ? t("Copiar instrucciones") : t("Buscar quién habla con IA"))) : null,
+      manualOpen && pending ? h("div", { class: "stack" }, info,
+        h("p", { class: "small", style: "margin:0" }, t("Pégalas en tu chat de IA, copia la respuesta y pégala aquí:")), answer,
+        h("div", { class: "row end" }, h("button", { class: "gold", onclick: importWho }, t("Importar")))) : null,
+      people.length ? h("div", { class: "people" }, people.map((p) => h("div", { class: "row person" },
+        h("div", { style: "flex:1;min-width:0" }, h("strong", {}, p.nombre), h("div", { class: "muted small" }, plural(p.lineas, t("diálogo"), t("diálogos")))),
+        voiceSelect(p.voz, (x) => save({ voces_personajes: { [p.nombre]: x } }), t("La de los diálogos"))))) : null,
+      people.length ? h("p", { class: "muted small", style: "margin:0" }, t("¿La IA se equivocó? Abre el capítulo para escucharlo y haz clic en el nombre que aparece sobre cada diálogo.")) : null);
+  };
+
+  const STATES = { listo: [t("MP3 listo"), "ok"], cambio: [t("Cambió: hay que rehacerlo"), "warn"], "a medias": [t("A medias"), "warn"], pendiente: [t("Sin crear"), ""] };
+  const exportAudio = async (list) => {
+    const missing = list.filter((c) => c.sin_traducir);
+    if (missing.length && !(await modal(h("div", {}, h("h3", {}, t("Falta traducir una parte")),
+      h("p", {}, t("Hay {capitulos} con párrafos sin traducir: esos párrafos no van a estar en el audio.", { capitulos: plural(missing.length, t("capítulo"), t("capítulos")) }))), { ok: t("Crear igual") }))) return;
+    startTask(() => rpc("audiobook_export", list.map((c) => c.index)));
+  };
+  const chaptersCard = () => {
+    const ready = s.instaladas.instaladas;
+    const todo = s.capitulos.filter((c) => c.estado !== "listo");
+    const total = s.capitulos.reduce((sum, c) => sum + c.segundos, 0);
+    if (!s.capitulos.length) return h("div", { class: "card" }, h("p", { class: "muted", style: "margin:0" }, t("Todavía no hay nada para escuchar: traduce algún capítulo primero.")));
+    return h("div", { class: "card stack" },
+      cardHead("libro", t("Capítulos")),
+      ready ? h("div", { class: "row" },
+        h("p", { class: "muted small", style: "margin:0;flex:1" }, t("Dura aproximadamente {tiempo}. Crearlo lleva entre un tercio y la mitad de ese tiempo, según tu PC. Puedes detenerlo y seguir otro día.", { tiempo: duration(total) })),
+        s.capitulos.some((c) => c.estado === "listo") ? h("button", { class: "ghost", onclick: () => guard(() => rpc("open_folder", s.carpeta)) }, t("Abrir la carpeta")) : null,
+        h("button", { class: "gold", disabled: busy || !todo.length, onclick: () => exportAudio(todo) }, todo.length ? t("Crear audiolibro (MP3)") : t("Audiolibro terminado"))) : null,
+      h("table", {}, s.capitulos.map((c) => h("tr", {},
+        h("td", {}, h("button", { class: "link", onclick: () => go("lectura", c.index) }, docTitle(c.titulo))),
+        h("td", { class: "num muted small" }, duration(c.segundos)),
+        ready ? h("td", {}, h("span", { class: "badge " + STATES[c.estado][1] }, STATES[c.estado][0])) : null,
+        h("td", {}, h("div", { class: "row", style: "justify-content:flex-end;flex-wrap:nowrap" },
+          h("button", { class: "small ghost", onclick: () => go("lectura", c.index) }, t("Escuchar")),
+          ready && c.estado !== "listo" ? h("button", { class: "small", disabled: busy, onclick: () => exportAudio([c]) }, t("Crear MP3")) : null))))));
+  };
+
+  const draw = () => {
+    box.textContent = "";
+    const ready = s.instaladas.instaladas;
+    put(box, !s.instaladas.disponible ? unavailable() : ready ? voicesCard() : install(),
+      ready && s.voces.modo === "personajes" ? peopleCard() : null, chaptersCard());
+  };
+  put(v, pageHead(listen ? t("Escuchar") : t("Para escuchar"), listen ? state.summary.nombre : t("Audiolibro"),
+    t("Escucha el libro capítulo a capítulo o guárdalo en MP3 para llevarlo en el teléfono.")), box);
+  draw();
 }
 
 /* ---------------------------------------------------------------- borrar y recuperar la traducción de un capítulo */

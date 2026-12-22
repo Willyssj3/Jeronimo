@@ -16,6 +16,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def fake_voices(work: Path) -> None:
+    """Voces naturales simuladas: se «descargan» en un segundo y cada frase es un pitido corto."""
+    import array
+    import math
+    import time
+
+    from traductor import voices
+    from traductor.app import api
+
+    mark = work / "voces-descargadas"
+
+    def install(lang, *, progress=None, should_stop=None):
+        for k in range(1, 5):
+            time.sleep(0.2)
+            progress(k / 4, k * 75, 300)
+        mark.write_text("sí", encoding="utf-8")
+
+    def say(text, voice, lang):
+        tone = 200 + 40 * sum(map(ord, voice)) % 400
+        n = voices.RATE // 4
+        return array.array("h", [int(6000 * math.sin(2 * math.pi * tone * i / voices.RATE)) for i in range(n)]).tobytes()
+
+    voices.supported = lambda: True
+    voices.install = install
+    voices.remove = lambda: mark.unlink(missing_ok=True)
+    voices._missing = lambda lang: [] if mark.exists() else voices.PACKS[lang][1]
+    voices.engine.say = say
+    api.default_projects_dir = lambda: work / "biblioteca"
+
+
 def main() -> int:
     work = Path(sys.argv[1]).resolve()
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8765
@@ -36,6 +66,9 @@ def main() -> int:
     make_epub(work / "book.epub", chapters)
     make_epub(work / "ref_en.epub", REF_SRC, title="Nets")
     make_epub(work / "ref_es.epub", REF_TGT, lang="es", title="Redes")
+    make_epub(work / "cuento.epub", [("Uno", "<h1>Uno</h1><p>—Pasa —dijo Ana.</p><p>Tomás cerró la puerta.</p>")],
+              lang="es", title="Un cuento")
+    fake_voices(work)
     i18n.set_language(lang)
     api = Api(mode="navegador", provider_factory=lambda cfg: FakeAI())
     server, url = serve(api, port=port, open_browser=False)
