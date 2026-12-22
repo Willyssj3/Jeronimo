@@ -18,6 +18,9 @@ su traducción oficial (pares de referencia). Repositorio público: https://gith
 - No abras pull requests ni publiques versiones sin que el usuario lo pida explícitamente.
 - Antes de decir que algo está listo: `pytest -q` sin fallos y, si tocaste la interfaz, pruébala
   (ver «Probar la interfaz») y muéstrale capturas.
+- Después de cada push, comprueba que las pruebas de GitHub pasen (`gh run list --branch <rama>`).
+  GitHub instala las versiones más nuevas de los componentes, así que puede fallar algo que aquí
+  anda; y si fallan, no se puede publicar.
 - Lleva el avance en el tablero de Trello del proyecto (el usuario te pasa el link), con las listas
   «Pendiente», «En curso», «Hecho» e «Ideas»: una tarjeta por tarea (descripción simple y lista de
   pasos), movida a «En curso» al empezar y a «Hecho» al terminar. Las tareas nuevas que surjan,
@@ -166,6 +169,10 @@ convertir MOBI/AZW3.
 
 ## Publicar una versión (solo si el usuario lo pide)
 
+0. Poner el entorno al día con lo mismo que va a empaquetar GitHub (`pip install -U
+   --upgrade-strategy eager -e .[dev,escritorio] pyinstaller`) y correr ahí todas las pruebas.
+   `anthropic` y `openai` tienen tope de versión mayor en `pyproject.toml`: subirlo solo después
+   de probarlo (la 2.0 de `anthropic` cambió cómo se manda la clave y la versión de la API).
 1. Subir `__version__` en `src/traductor/__init__.py` (por ejemplo `0.3.0`).
 2. Escribir las notas en `docs/versiones/v0.3.0.md` (en español, para el usuario final) y
    actualizar el README si hace falta.
@@ -222,7 +229,8 @@ Pendiente, en este orden (lo fijó el usuario el 19/10/2026; una tarjeta de Trel
    exportar a MP3.
 3. **Versión 0.5.0**: (a) **IA gratis en la PC**: un modelo abierto ya entrenado (no se entrena uno
    desde cero), que se descarga con un clic y permiso, corre dentro de la app sin instalar nada
-   aparte y se elige según la memoria y la placa de video (la PC del usuario tiene 4 GB de video);
+   aparte y se elige según la memoria y la placa de video (la PC del usuario tiene desde diciembre
+   de 2026 una RTX 3060 de 12 GB y 16 GB de memoria; la app tiene que andar también con menos);
    sirve para traducir, revisar y corregir, con la guía, el glosario y los ejemplos de siempre;
    (b) **diccionario del perfil** (palabras que no se marcan, traducciones aprendidas de las
    correcciones, viaja con el perfil de autor) y **filtro de falsos positivos** del control de

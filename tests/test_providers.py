@@ -45,6 +45,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _key(self) -> str:
+        """La clave recibida. El SDK de Anthropic la manda como ``Authorization: Bearer``
+        desde la 2.0 (antes, en ``x-api-key``); la API real acepta las dos."""
+        bearer = self.headers.get("Authorization", "")
+        return bearer.removeprefix("Bearer ") or self.headers.get("x-api-key", "")
+
     def do_GET(self):
         Handler.log.append(("GET", self.path, dict(self.headers), None))
         if self.path == "/api/tags":
@@ -56,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         Handler.log.append(("POST", self.path, dict(self.headers), body))
         if self.path.startswith("/v1/messages"):
-            if self.headers.get("x-api-key") == "mala":
+            if self._key() == "mala":
                 err = {"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}
                 self._send(401, json.dumps(err).encode())
                 return
