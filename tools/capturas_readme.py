@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src"), str(ROOT / "tools" / "ui")]
 
 CHAPTERS = [
     ("The Harbor",
@@ -99,8 +99,8 @@ def main() -> int:
     from traductor.epub import EpubBook
 
     # Dónde está Playwright (antes de cambiar APPDATA, que es donde npm guarda lo global).
-    node_path = os.environ.get("NODE_PATH") or subprocess.run(
-        "npm root -g", shell=True, capture_output=True, text=True).stdout.strip()
+    from correr import node_modules
+    node_path = os.environ.get("NODE_PATH") or node_modules()
     work = ROOT / "pruebas-ui" / "capturas-readme"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)

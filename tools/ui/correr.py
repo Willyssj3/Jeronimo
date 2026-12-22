@@ -19,6 +19,14 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
 
+def node_modules() -> str:
+    """La carpeta de paquetes de Node que tiene Playwright: la que usa npm ahora o, si npm se
+    configuró después para instalar en otro lado, la de siempre en Windows."""
+    npm = subprocess.run("npm root -g", shell=True, capture_output=True, text=True).stdout.strip()
+    usual = Path(os.environ.get("APPDATA", "")) / "npm" / "node_modules"
+    return next((str(d) for d in (npm, usual) if d and (Path(d) / "playwright").is_dir()), npm)
+
+
 def main() -> int:
     script = HERE / Path(sys.argv[1]).name
     port = sys.argv[2] if len(sys.argv) > 2 else "8765"
@@ -36,13 +44,16 @@ def main() -> int:
             return 1
         time.sleep(0.3)
         env = dict(os.environ)
-        if "NODE_PATH" not in env:
-            npm_root = subprocess.run("npm root -g", shell=True, capture_output=True, text=True).stdout.strip()
-            env["NODE_PATH"] = npm_root
+        env.setdefault("NODE_PATH", node_modules())
         env["UI_IDIOMA"] = lang  # por variable: el cuarto argumento ya lo usa ui_reader_test (claro u oscuro)
         done = subprocess.run(["node", str(script), url, str(work), str(work / "shots")], env=env)
-        print(f"[{script.stem}] código {done.returncode}")
-        return done.returncode
+        code = done.returncode
+        crashes = work / "appdata" / "TraductorDeLibros" / "registro.txt"
+        if crashes.exists():  # la pantalla puede seguir como si nada aunque una tarea se haya cortado
+            print("errores imprevistos de la app:", crashes.read_text("utf-8").strip())
+            code = code or 1
+        print(f"[{script.stem}] código {code}")
+        return code
     finally:
         server.terminate()
         server.wait(timeout=10)
